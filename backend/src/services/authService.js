@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../config/jwt.js';
 import HttpError from '../errors/HttpError.js';
 import User from '../models/User.js';
 
@@ -8,15 +9,6 @@ const bcryptSaltRounds = 12;
 
 function normalizeEmail(email) {
   return typeof email === 'string' ? email.trim().toLowerCase() : '';
-}
-
-function getJwtSecret() {
-  const secret = process.env.JWT_SECRET;
-  if (!secret || Buffer.byteLength(secret, 'utf8') < 32) {
-    throw new Error('JWT_SECRET must be configured with at least 32 characters');
-  }
-
-  return secret;
 }
 
 function createAuthResponse(user) {

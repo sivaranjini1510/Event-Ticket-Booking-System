@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "promote-admin": "node src/scripts/promoteAdmin.js",
     "test": "vitest run"
   },
   "dependencies": {
