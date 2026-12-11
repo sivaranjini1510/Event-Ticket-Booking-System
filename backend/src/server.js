@@ -1,6 +1,10 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import app from './app.js';
 import { connectDatabase } from './database.js';
+
+dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), '../../.env') });
 
 const port = Number(process.env.PORT || 5000);
 const jwtSecret = process.env.JWT_SECRET;
