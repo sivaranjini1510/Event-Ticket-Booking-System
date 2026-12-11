@@ -43,6 +43,15 @@ To grant admin access, first register the account normally, then run `npm run pr
 
 The frontend runs at the URL printed by Vite, normally `http://localhost:5173`.
 
+## Submission evidence
+
+- [Test report](TEST_REPORT.md)
+- [Landing/sign-in screenshot](screenshots/landing.png)
+- [Admin dashboard screenshot](screenshots/admin-dashboard.png)
+- [Booking history screenshot](screenshots/booking-history.png)
+
+The admin and booking-history screenshots use sample API responses for display only; no database records were created for those captures.
+
 ## Configuration
 
 Never commit `.env` or real credentials. Automated backend tests use temporary MongoDB replica sets; the running application requires a configured replica-set MongoDB URI.
