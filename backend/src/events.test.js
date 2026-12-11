@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import app from './app.js';
@@ -11,7 +11,7 @@ import { promoteRegisteredUser } from './services/adminService.js';
 const jwtSecret = 'event-test-secret-with-more-than-thirty-two-characters';
 const adminToken = createToken('admin');
 const userToken = createToken('user');
-let mongoServer;
+let mongoReplicaSet;
 
 function createToken(role) {
   return jwt.sign(
@@ -40,8 +40,8 @@ function asUser(method, path, token) {
 
 beforeAll(async () => {
   process.env.JWT_SECRET = jwtSecret;
-  mongoServer = await MongoMemoryServer.create();
-  await connectDatabase(mongoServer.getUri());
+  mongoReplicaSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  await connectDatabase(mongoReplicaSet.getUri());
 }, 120_000);
 
 afterEach(async () => {
@@ -51,7 +51,7 @@ afterEach(async () => {
 
 afterAll(async () => {
   await mongoose.disconnect();
-  await mongoServer?.stop();
+  await mongoReplicaSet?.stop();
 });
 
 describe('Event API authorization', () => {
@@ -231,5 +231,22 @@ describe('Event API', () => {
 
     expect(response.status).toBe(204);
     expect(await mongoose.connection.db.collection('events').countDocuments()).toBe(0);
+  });
+
+  it('prevents deleting an event that has booking history', async () => {
+    const created = await asUser('post', '/api/events', adminToken).send(eventPayload());
+    await mongoose.connection.db.collection('bookings').insertOne({
+      user: new mongoose.Types.ObjectId(),
+      event: new mongoose.Types.ObjectId(created.body._id),
+      tickets: 1,
+      totalPrice: 75,
+      bookedAt: new Date(),
+      status: 'confirmed',
+    });
+
+    const response = await asUser('delete', `/api/events/${created.body._id}`, adminToken);
+
+    expect(response.status).toBe(409);
+    expect(await mongoose.connection.db.collection('events').countDocuments()).toBe(1);
   });
 });
