@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import AuthPanel from './components/AuthPanel.jsx';
+import AdminEventPanel from './components/AdminEventPanel.jsx';
 import EventDiscovery from './components/EventDiscovery.jsx';
 import MyBookings from './components/MyBookings.jsx';
 import { apiRequest } from './api.js';
@@ -259,6 +260,16 @@ export default function App() {
               </p>
             </div>
           </section>
+
+          {session.user.role === 'admin' && (
+            <AdminEventPanel
+              events={events}
+              isLoading={eventsLoading}
+              onMutation={() => setDataRevision((revision) => revision + 1)}
+              onUnauthorized={handleExpiredSession}
+              token={session.token}
+            />
+          )}
 
           <EventDiscovery
             bookingEventId={bookingEventId}

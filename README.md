@@ -39,7 +39,7 @@ Requirements: Node.js 20.19 or newer, npm, and a MongoDB replica set (MongoDB At
 
 The API health check is available at `http://localhost:5000/api/health`. Registration and login are available at `POST /api/auth/register` and `POST /api/auth/login`. Authenticated users can list upcoming events at `GET /api/events` and search at `GET /api/events/search` using `name`, `venue`, `category`, `startDate`, `endDate`, `minPrice`, and `maxPrice` query parameters. Book tickets with `POST /api/events/:id/book` and a JSON body such as `{"tickets":2}`, view your bookings with `GET /api/bookings/me`, and cancel with `POST /api/bookings/:id/cancel`. Booking totals use the ticket price at booking time and are rounded to two decimal places; cancellations preserve the booking record and restore seats transactionally.
 
-To grant admin access, first register the account normally, then run `npm run promote-admin --workspace backend -- <registered-email>` from the repository root. The command changes only that existing account's role; log in again to receive a token with the new role. Admin-only event routes can then create, update, delete, and add seats to events. Events with booking history cannot be deleted.
+To grant admin access, first register the account normally, then run `npm run promote-admin --workspace backend -- <registered-email>` from the repository root. The command changes only that existing account's role; log in again to receive a token with the new role. Admin accounts see the event-management dashboard, which can create, update, and delete events and add seats. These operations are also enforced by admin-only API routes. Events with booking history cannot be deleted.
 
 The frontend runs at the URL printed by Vite, normally `http://localhost:5173`.
 
@@ -51,6 +51,6 @@ If the backend reports `querySrv ECONNREFUSED` for an Atlas `mongodb+srv` URI, c
 
 ## My AI Usage
 
-The Copilot SDK in VS Code was used to analyze the assessment requirements, scaffold the project, write tests before implementation, implement backend authentication, event, and booking APIs, and troubleshoot local environment configuration. The application does not include an AI-powered feature; its booking, authentication, and search behavior use normal application logic. AI-assisted changes are reviewed and verified with automated tests and build checks.
+The Copilot SDK in VS Code was used to analyze the assessment requirements, scaffold the project, write tests before implementation, implement the backend APIs and React authentication, event discovery, booking, and admin experiences, and troubleshoot local environment configuration. The application does not include an AI-powered feature; its booking, authentication, search, and event-management behavior use normal application logic. AI-assisted changes are reviewed and verified with automated tests and build checks.
 
 Before submission, add your own reflection on how this assistance affected your workflow and include the complete, unedited conversation export(s) in the root `prompts/` directory, as required by the assessment.
