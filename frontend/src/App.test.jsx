@@ -79,6 +79,7 @@ describe('App authentication and event discovery', () => {
     );
     expect(fetch.mock.calls[1][0]).toBe('/api/events');
     expect(fetch.mock.calls[1][1].headers.Authorization).toBe('Bearer signed-token');
+    expect(screen.queryByRole('heading', { name: 'Manage events' })).toBeNull();
   });
 
   it('registers new users and reports API validation errors', async () => {
@@ -200,5 +201,23 @@ describe('App authentication and event discovery', () => {
 
     expect(await screen.findByText('Not enough seats available')).toBeTruthy();
     expect(fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it('shows event-management controls only for admin accounts', async () => {
+    const user = userEvent.setup();
+    fetch
+      .mockResolvedValueOnce(jsonResponse({
+        user: { ...userProfile, role: 'admin' },
+        token: 'admin-token',
+      }))
+      .mockResolvedValueOnce(jsonResponse([]))
+      .mockResolvedValueOnce(jsonResponse([]));
+
+    render(<App />);
+    await user.type(screen.getByLabelText('Email address'), userProfile.email);
+    await user.type(screen.getByLabelText('Password'), 'secure-password');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByRole('heading', { name: 'Manage events' })).toBeTruthy();
   });
 });
