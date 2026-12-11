@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
-import Event from '../models/Event.js';
 import HttpError from '../errors/HttpError.js';
+import Booking from '../models/Booking.js';
+import Event from '../models/Event.js';
 
 const createFields = [
   'eventCode',
@@ -251,9 +252,22 @@ export async function updateEvent(id, input = {}) {
 
 export async function deleteEvent(id) {
   validateEventId(id);
-  const event = await Event.findByIdAndDelete(id);
-  if (!event) {
-    throw new HttpError(404, 'Event not found');
+  const session = await mongoose.startSession();
+
+  try {
+    await session.withTransaction(async () => {
+      const hasBookings = await Booking.exists({ event: id }).session(session);
+      if (hasBookings) {
+        throw new HttpError(409, 'Events with booking history cannot be deleted');
+      }
+
+      const event = await Event.findByIdAndDelete(id).session(session);
+      if (!event) {
+        throw new HttpError(404, 'Event not found');
+      }
+    });
+  } finally {
+    await session.endSession();
   }
 }
 

@@ -9,7 +9,7 @@ A full-stack event ticket booking application built with React, Tailwind CSS, No
 
 ## Local setup
 
-Requirements: Node.js 20.19 or newer, npm, and a MongoDB instance (local or hosted).
+Requirements: Node.js 20.19 or newer, npm, and a MongoDB replica set (MongoDB Atlas is supported). Booking and cancellation use multi-document transactions to keep ticket counts and booking records consistent.
 
 1. Install dependencies from the repository root:
 
@@ -37,20 +37,20 @@ Requirements: Node.js 20.19 or newer, npm, and a MongoDB instance (local or host
    npm test
    ```
 
-The API health check is available at `http://localhost:5000/api/health`. Registration and login are available at `POST /api/auth/register` and `POST /api/auth/login`. Authenticated users can list upcoming events at `GET /api/events` and search at `GET /api/events/search` using `name`, `venue`, `category`, `startDate`, `endDate`, `minPrice`, and `maxPrice` query parameters.
+The API health check is available at `http://localhost:5000/api/health`. Registration and login are available at `POST /api/auth/register` and `POST /api/auth/login`. Authenticated users can list upcoming events at `GET /api/events` and search at `GET /api/events/search` using `name`, `venue`, `category`, `startDate`, `endDate`, `minPrice`, and `maxPrice` query parameters. Book tickets with `POST /api/events/:id/book` and a JSON body such as `{"tickets":2}`, view your bookings with `GET /api/bookings/me`, and cancel with `POST /api/bookings/:id/cancel`. Booking totals use the ticket price at booking time and are rounded to two decimal places; cancellations preserve the booking record and restore seats transactionally.
 
-To grant admin access, first register the account normally, then run `npm run promote-admin --workspace backend -- <registered-email>` from the repository root. The command changes only that existing account's role; log in again to receive a token with the new role. Admin-only event routes can then create, update, delete, and add seats to events.
+To grant admin access, first register the account normally, then run `npm run promote-admin --workspace backend -- <registered-email>` from the repository root. The command changes only that existing account's role; log in again to receive a token with the new role. Admin-only event routes can then create, update, delete, and add seats to events. Events with booking history cannot be deleted.
 
 The frontend runs at the URL printed by Vite, normally `http://localhost:5173`.
 
 ## Configuration
 
-Never commit `.env` or real credentials. Automated backend tests use a temporary MongoDB instance; the running application requires the configured MongoDB URI.
+Never commit `.env` or real credentials. Automated backend tests use temporary MongoDB replica sets; the running application requires a configured replica-set MongoDB URI.
 
 If the backend reports `querySrv ECONNREFUSED` for an Atlas `mongodb+srv` URI, configure an approved DNS resolver in `DNS_SERVERS` as a comma-separated list (for example, `DNS_SERVERS=8.8.8.8`). This override is optional and is applied by the backend and admin utility; follow your network administrator's policy when choosing a resolver.
 
 ## My AI Usage
 
-The Copilot SDK in VS Code was used to analyze the assessment requirements, scaffold the project, write tests before implementation, implement backend authentication and event APIs, and troubleshoot local environment configuration. The application does not include an AI-powered feature; its booking, authentication, and search behavior use normal application logic. AI-assisted changes are reviewed and verified with automated tests and build checks.
+The Copilot SDK in VS Code was used to analyze the assessment requirements, scaffold the project, write tests before implementation, implement backend authentication, event, and booking APIs, and troubleshoot local environment configuration. The application does not include an AI-powered feature; its booking, authentication, and search behavior use normal application logic. AI-assisted changes are reviewed and verified with automated tests and build checks.
 
 Before submission, add your own reflection on how this assistance affected your workflow and include the complete, unedited conversation export(s) in the root `prompts/` directory, as required by the assessment.

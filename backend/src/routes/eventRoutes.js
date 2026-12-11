@@ -8,6 +8,7 @@ import {
   searchUpcomingEvents,
   updateEvent,
 } from '../services/eventService.js';
+import { bookEvent } from '../services/bookingService.js';
 
 const router = Router();
 
@@ -21,6 +22,11 @@ router.get('/search', async (request, response) => {
 router.get('/', async (_request, response) => {
   const events = await listUpcomingEvents();
   response.status(200).json(events);
+});
+
+router.post('/:id/book', async (request, response) => {
+  const booking = await bookEvent(request.auth.userId, request.params.id, request.body?.tickets);
+  response.status(201).json(booking);
 });
 
 router.post('/', requireAdmin, async (request, response) => {
