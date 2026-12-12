@@ -10,12 +10,18 @@ import Event from './models/Event.js';
 const jwtSecret = 'booking-test-secret-with-more-than-thirty-two-characters';
 const ownerId = new mongoose.Types.ObjectId().toString();
 const otherUserId = new mongoose.Types.ObjectId().toString();
+const adminId = new mongoose.Types.ObjectId().toString();
 const ownerToken = createToken(ownerId);
 const otherUserToken = createToken(otherUserId);
+const adminToken = jwt.sign(
+  { role: 'ADMIN' },
+  jwtSecret,
+  { subject: adminId, expiresIn: '1h' },
+);
 let mongoReplicaSet;
 
 function createToken(userId) {
-  return jwt.sign({ role: 'user' }, jwtSecret, { subject: userId, expiresIn: '1h' });
+  return jwt.sign({ role: 'USER' }, jwtSecret, { subject: userId, expiresIn: '1h' });
 }
 
 function requestAs(method, path, token) {
@@ -27,7 +33,8 @@ async function createEvent(overrides = {}) {
     eventCode: `BOOK-${new mongoose.Types.ObjectId().toString().slice(-8)}`,
     name: 'Booking Test Event',
     venue: 'North Hall',
-    category: 'concert',
+    city: 'Chennai',
+    category: 'CONCERT_MUSIC_FESTIVAL',
     date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     ticketPrice: 25,
     seatsAvailable: 5,
@@ -68,6 +75,17 @@ describe('Booking API authentication', () => {
 });
 
 describe('POST /api/events/:id/book', () => {
+  it('does not allow admins to book tickets', async () => {
+    const event = await createEvent({ seatsAvailable: 5 });
+
+    const response = await requestAs('post', `/api/events/${event.id}/book`, adminToken)
+      .send({ tickets: 1 });
+    const storedEvent = await Event.findById(event.id);
+
+    expect(response.status).toBe(403);
+    expect(storedEvent.seatsAvailable).toBe(5);
+  });
+
   it('creates a confirmed booking and decreases seats by the requested count', async () => {
     const event = await createEvent({ ticketPrice: 19.5, seatsAvailable: 5 });
 
@@ -82,7 +100,9 @@ describe('POST /api/events/:id/book', () => {
       tickets: 3,
       totalPrice: 58.5,
       status: 'confirmed',
+      unitPrice: 19.5,
     });
+    expect(response.body.bookingReference).toMatch(/^BK-[A-Z0-9]{6}$/);
     expect(response.body.bookedAt).toBeTruthy();
     expect(response.body.eventSnapshot).toMatchObject({
       eventCode: event.eventCode,
@@ -128,6 +148,18 @@ describe('POST /api/events/:id/book', () => {
     expect(storedEvent.seatsAvailable).toBe(2);
   });
 
+  it('rejects bookings above the event ticket limit without changing capacity', async () => {
+    const event = await createEvent({ seatsAvailable: 5, maxTicketsPerBooking: 2 });
+
+    const response = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)
+      .send({ tickets: 3 });
+    const storedEvent = await Event.findById(event.id);
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toMatch(/maximum.*2|2.*maximum/i);
+    expect(storedEvent.seatsAvailable).toBe(5);
+  });
+
   it('rejects a booking when the event has already started', async () => {
     const event = await createEvent({ date: new Date(Date.now() - 60_000), seatsAvailable: 4 });
 
@@ -157,6 +189,12 @@ describe('POST /api/events/:id/book', () => {
 });
 
 describe('GET /api/bookings/me', () => {
+  it('does not allow admins to access customer booking history', async () => {
+    const response = await requestAs('get', '/api/bookings/me', adminToken);
+
+    expect(response.status).toBe(403);
+  });
+
   it('returns only the logged-in user bookings', async () => {
     const event = await createEvent();
     await requestAs('post', `/api/events/${event.id}/book`, ownerToken).send({ tickets: 1 });
@@ -172,6 +210,22 @@ describe('GET /api/bookings/me', () => {
 });
 
 describe('POST /api/bookings/:id/cancel', () => {
+  it('does not allow admins to cancel customer bookings', async () => {
+    const event = await createEvent();
+    const bookingResponse = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)
+      .send({ tickets: 1 });
+
+    const response = await requestAs(
+      'post',
+      `/api/bookings/${bookingResponse.body._id}/cancel`,
+      adminToken,
+    );
+    const storedEvent = await Event.findById(event.id);
+
+    expect(response.status).toBe(403);
+    expect(storedEvent.seatsAvailable).toBe(4);
+  });
+
   it('allows only the booking owner to cancel', async () => {
     const event = await createEvent();
     const bookingResponse = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)

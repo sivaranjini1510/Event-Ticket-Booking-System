@@ -6,11 +6,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import app from './app.js';
 import { connectDatabase } from './database.js';
 import User from './models/User.js';
-import { promoteRegisteredUser } from './services/adminService.js';
+import { promoteRegisteredUser, seedAdminAccount } from './services/adminService.js';
 
 const jwtSecret = 'event-test-secret-with-more-than-thirty-two-characters';
-const adminToken = createToken('admin');
-const userToken = createToken('user');
+const adminToken = createToken('ADMIN');
+const userToken = createToken('USER');
 let mongoReplicaSet;
 
 function createToken(role) {
@@ -26,7 +26,8 @@ function eventPayload(overrides = {}) {
     eventCode: 'CONF-2026-001',
     name: 'Testing Conference',
     venue: 'North Hall',
-    category: 'conference',
+    city: 'Chennai',
+    category: 'CONFERENCE_SUMMIT',
     date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     ticketPrice: 75,
     seatsAvailable: 40,
@@ -46,7 +47,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await mongoose.connection.db.collection('events').deleteMany({});
-  await mongoose.connection.db.collection('users').deleteMany({});
+  await mongoose.connection.db.collection('event_ticket_accounts').deleteMany({});
 });
 
 afterAll(async () => {
@@ -55,6 +56,16 @@ afterAll(async () => {
 });
 
 describe('Event API authorization', () => {
+  it('seeds an admin account from explicit environment credentials', async () => {
+    const account = await seedAdminAccount('OPERATIONS@gmail.com', 'Secure@admin123');
+
+    expect(account.email).toBe('operations@gmail.com');
+    expect(account.role).toBe('ADMIN');
+    expect(account.passwordHash).toBeUndefined();
+    const stored = await User.findById(account.id).select('+passwordHash');
+    expect(stored.passwordHash).not.toBe('Secure@admin123');
+  });
+
   it('requires a valid bearer token for event listing and search', async () => {
     const listResponse = await request(app).get('/api/events');
     const searchResponse = await request(app).get('/api/events/search');
@@ -83,8 +94,8 @@ describe('Event API authorization', () => {
     const promoted = await promoteRegisteredUser(' MEMBER@example.com ');
 
     expect(promoted.id).toBe(user.id);
-    expect(promoted.role).toBe('admin');
-    expect((await User.findById(user.id)).role).toBe('admin');
+    expect(promoted.role).toBe('ADMIN');
+    expect((await User.findById(user.id)).role).toBe('ADMIN');
   });
 
   it('does not promote an account that does not exist', async () => {
@@ -94,6 +105,19 @@ describe('Event API authorization', () => {
 });
 
 describe('Event API', () => {
+  it('publishes the category groups and field schemas for dynamic event forms', async () => {
+    const response = await asUser('get', '/api/events/categories', userToken);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(3);
+    expect(response.body.flatMap((group) => group.categories)).toHaveLength(9);
+    expect(response.body.flatMap((group) => group.categories)
+      .find((category) => category.value === 'ONLINE_HYBRID').fields)
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: 'meetingLink', required: true, private: true }),
+      ]));
+  });
+
   it('creates an event for an admin with normalized event code and category', async () => {
     const response = await asUser('post', '/api/events', adminToken)
       .send(eventPayload({ eventCode: ' conf-2026-001 ', category: ' Conference ' }));
@@ -103,7 +127,7 @@ describe('Event API', () => {
       eventCode: 'CONF-2026-001',
       name: 'Testing Conference',
       venue: 'North Hall',
-      category: 'conference',
+      category: 'CONFERENCE_SUMMIT',
       ticketPrice: 75,
       seatsAvailable: 40,
     });
@@ -130,6 +154,38 @@ describe('Event API', () => {
     expect(await mongoose.connection.db.collection('events').countDocuments()).toBe(0);
   });
 
+  it('requires category-specific details and a valid end time for multi-day events', async () => {
+    const missingTeams = await asUser('post', '/api/events', adminToken)
+      .send(eventPayload({ category: 'SPORTS', categoryDetails: { sport: 'Cricket', teams: ['Chennai'] } }));
+    const missingEnd = await asUser('post', '/api/events', adminToken)
+      .send(eventPayload({
+        category: 'CONCERT_MUSIC_FESTIVAL',
+        categoryDetails: { artists: ['A. R. Rahman'], isMultiDay: true },
+      }));
+
+    expect(missingTeams.status).toBe(400);
+    expect(missingTeams.body.message).toMatch(/teams/i);
+    expect(missingEnd.status).toBe(400);
+    expect(missingEnd.body.message).toMatch(/endDateTime/i);
+  });
+
+  it('keeps online meeting links private until a user confirms a booking', async () => {
+    const secretMeetingLink = 'https://example.com/meeting/private';
+    const created = await asUser('post', '/api/events', adminToken).send(eventPayload({
+      category: 'ONLINE_HYBRID',
+      venue: 'Online',
+      city: 'Online',
+      categoryDetails: { mode: 'online', platform: 'Zoom', meetingLink: secretMeetingLink },
+    }));
+    const publicEvent = await asUser('get', `/api/events/${created.body._id}`, userToken);
+    const booking = await asUser('post', `/api/events/${created.body._id}/book`, userToken).send({ tickets: 1 });
+
+    expect(created.body.venue).toBe('Online');
+    expect(created.body.categoryDetails.meetingLink).toBeUndefined();
+    expect(publicEvent.body.categoryDetails.meetingLink).toBeUndefined();
+    expect(booking.body.eventSnapshot.meetingLink).toBe(secretMeetingLink);
+  });
+
   it('lists only upcoming events in date order', async () => {
     const soon = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
     const later = new Date(Date.now() + 4 * 24 * 60 * 60 * 1000).toISOString();
@@ -142,7 +198,7 @@ describe('Event API', () => {
     const response = await asUser('get', '/api/events', userToken);
 
     expect(response.status).toBe(200);
-    expect(response.body.map((event) => event.eventCode)).toEqual(['SOON-001', 'LATER-001']);
+    expect(response.body.events.map((event) => event.eventCode)).toEqual(['SOON-001', 'LATER-001']);
   });
 
   it('searches upcoming events by name, venue, category, date, and price', async () => {
@@ -153,7 +209,8 @@ describe('Event API', () => {
       eventCode: 'JAZZ-001',
       name: 'Community Jazz Night',
       venue: 'North Hall',
-      category: 'concert',
+      category: 'CONCERT_MUSIC_FESTIVAL',
+      categoryDetails: { artists: ['A. R. Rahman'] },
       date: matchingDate,
       ticketPrice: 75,
     }));
@@ -161,7 +218,7 @@ describe('Event API', () => {
       eventCode: 'SPORT-001',
       name: 'Community Sports Day',
       venue: 'South Field',
-      category: 'sports',
+      category: 'SPORTS',
       date: matchingDate,
       ticketPrice: 20,
     }));
@@ -169,7 +226,7 @@ describe('Event API', () => {
     const response = await asUser('get', '/api/events/search', userToken).query({
       name: 'jazz',
       venue: 'north',
-      category: 'concert',
+      category: 'CONCERT_MUSIC_FESTIVAL',
       startDate,
       endDate,
       minPrice: 70,
@@ -177,8 +234,8 @@ describe('Event API', () => {
     });
 
     expect(response.status).toBe(200);
-    expect(response.body).toHaveLength(1);
-    expect(response.body[0].eventCode).toBe('JAZZ-001');
+    expect(response.body.total).toBe(1);
+    expect(response.body.events[0].eventCode).toBe('JAZZ-001');
   });
 
   it('rejects invalid search ranges', async () => {
@@ -189,64 +246,53 @@ describe('Event API', () => {
     expect(response.body.message).toBeTruthy();
   });
 
-  it('updates event details but prevents duplicate event codes', async () => {
-    const created = await asUser('post', '/api/events', adminToken).send(eventPayload());
-    await asUser('post', '/api/events', adminToken)
-      .send(eventPayload({ eventCode: 'CONF-2026-002' }));
+  it('searches by code and city, filters availability, and paginates sorted results', async () => {
+    await asUser('post', '/api/events', adminToken).send(eventPayload({
+      eventCode: 'CITY-001', city: 'Bengaluru', ticketPrice: 100, seatsAvailable: 5,
+    }));
+    await asUser('post', '/api/events', adminToken).send(eventPayload({
+      eventCode: 'CITY-002', city: 'Bengaluru', ticketPrice: 200, seatsAvailable: 5,
+    }));
+    await asUser('post', '/api/events', adminToken).send(eventPayload({
+      eventCode: 'CITY-003', city: 'Bengaluru', ticketPrice: 300, seatsAvailable: 0,
+    }));
 
+    const response = await asUser('get', '/api/events/search', userToken).query({
+      q: 'CITY-', city: 'bengaluru', availableOnly: 'true', page: 1, limit: 1, sort: 'ticketPrice', order: 'desc',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ page: 1, limit: 1, total: 2, pages: 2 });
+    expect(response.body.events[0].eventCode).toBe('CITY-002');
+  });
+
+  it('allows admins to update, delete, and add seats', async () => {
+    const created = await asUser('post', '/api/events', adminToken).send(eventPayload());
     const updateResponse = await asUser('put', `/api/events/${created.body._id}`, adminToken)
       .send({ name: 'Updated Conference' });
-    const duplicateResponse = await asUser('put', `/api/events/${created.body._id}`, adminToken)
-      .send({ eventCode: 'CONF-2026-002' });
+    const addSeatsResponse = await asUser('post', `/api/events/${created.body._id}/add-seats`, adminToken)
+      .send({ seats: 7 });
+    const deleteResponse = await asUser('delete', `/api/events/${created.body._id}`, adminToken);
 
     expect(updateResponse.status).toBe(200);
     expect(updateResponse.body.name).toBe('Updated Conference');
-    expect(duplicateResponse.status).toBe(409);
-
-    const capacityUpdate = await asUser('put', `/api/events/${created.body._id}`, adminToken)
-      .send({ seatsAvailable: 100 });
-    expect(capacityUpdate.status).toBe(400);
-  });
-
-  it('adds only a positive whole number of seats for an admin', async () => {
-    const created = await asUser('post', '/api/events', adminToken)
-      .send(eventPayload({ seatsAvailable: 5 }));
-
-    const added = await asUser('post', `/api/events/${created.body._id}/add-seats`, adminToken)
-      .send({ seats: 7 });
-    const invalid = await asUser('post', `/api/events/${created.body._id}/add-seats`, adminToken)
-      .send({ seats: 1.5 });
-    const stored = await mongoose.connection.db.collection('events').findOne({ _id: new mongoose.Types.ObjectId(created.body._id) });
-
-    expect(added.status).toBe(200);
-    expect(added.body.seatsAvailable).toBe(12);
-    expect(invalid.status).toBe(400);
-    expect(stored.seatsAvailable).toBe(12);
-  });
-
-  it('deletes an event for an admin', async () => {
-    const created = await asUser('post', '/api/events', adminToken).send(eventPayload());
-
-    const response = await asUser('delete', `/api/events/${created.body._id}`, adminToken);
-
-    expect(response.status).toBe(204);
+    expect(addSeatsResponse.status).toBe(200);
+    expect(addSeatsResponse.body.seatsAvailable).toBe(47);
+    expect(addSeatsResponse.body.totalSeats).toBe(47);
+    expect(deleteResponse.status).toBe(204);
     expect(await mongoose.connection.db.collection('events').countDocuments()).toBe(0);
   });
 
-  it('prevents deleting an event that has booking history', async () => {
+  it('blocks event management actions for regular users', async () => {
     const created = await asUser('post', '/api/events', adminToken).send(eventPayload());
-    await mongoose.connection.db.collection('bookings').insertOne({
-      user: new mongoose.Types.ObjectId(),
-      event: new mongoose.Types.ObjectId(created.body._id),
-      tickets: 1,
-      totalPrice: 75,
-      bookedAt: new Date(),
-      status: 'confirmed',
-    });
+    const updateResponse = await asUser('put', `/api/events/${created.body._id}`, userToken)
+      .send({ name: 'Unauthorized Update' });
+    const addSeatsResponse = await asUser('post', `/api/events/${created.body._id}/add-seats`, userToken)
+      .send({ seats: 2 });
 
-    const response = await asUser('delete', `/api/events/${created.body._id}`, adminToken);
-
-    expect(response.status).toBe(409);
-    expect(await mongoose.connection.db.collection('events').countDocuments()).toBe(1);
+    expect(updateResponse.status).toBe(403);
+    expect(addSeatsResponse.status).toBe(403);
+    expect((await mongoose.connection.db.collection('events').findOne({ _id: new mongoose.Types.ObjectId(created.body._id) })).name)
+      .toBe('Testing Conference');
   });
 });

@@ -6,8 +6,8 @@ import App from './App.jsx';
 const userProfile = {
   id: 'user-123',
   name: 'Taylor Guest',
-  email: 'taylor@example.com',
-  role: 'user',
+  email: 'taylor@gmail.com',
+  role: 'USER',
 };
 
 const event = {
@@ -67,7 +67,7 @@ describe('App authentication and event discovery', () => {
     render(<App />);
 
     await user.type(screen.getByLabelText('Email address'), userProfile.email);
-    await user.type(screen.getByLabelText('Password'), 'secure-password');
+    await user.type(screen.getByLabelText('Password'), 'Secure@password1');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByText('Community Jazz Night')).toBeTruthy();
@@ -82,29 +82,62 @@ describe('App authentication and event discovery', () => {
     expect(screen.queryByRole('heading', { name: 'Manage events' })).toBeNull();
   });
 
+  it('sends only credentials during sign-in so the server determines the role', async () => {
+    const user = userEvent.setup();
+    fetch.mockResolvedValueOnce(jsonResponse({
+      message: 'Invalid email or password',
+    }, 401));
+
+    render(<App />);
+    await user.type(screen.getByLabelText('Email address'), userProfile.email);
+    await user.type(screen.getByLabelText('Password'), 'Secure@password1');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByText('Invalid email or password')).toBeTruthy();
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ email: userProfile.email, password: 'Secure@password1' });
+    expect(sessionStorage.getItem('event-booking-session')).toBeNull();
+  });
+
+  it('validates Gmail addresses and registration passwords in the form', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('tab', { name: 'Create account' }));
+    await user.type(screen.getByLabelText('Full name'), userProfile.name);
+    await user.type(screen.getByLabelText('Email address'), 'taylor@example.org');
+    await user.type(screen.getByLabelText('Password'), 'passwordwithoutspecial');
+
+    expect(screen.getByLabelText('Email address').validity.valid).toBe(false);
+    expect(screen.getByLabelText('Password').validity.valid).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('registers new users and reports API validation errors', async () => {
     const user = userEvent.setup();
     fetch
       .mockResolvedValueOnce(jsonResponse({ user: userProfile, token: 'registered-token' }))
       .mockResolvedValueOnce(jsonResponse([event]))
       .mockResolvedValueOnce(jsonResponse([]))
-      .mockResolvedValueOnce(jsonResponse({ message: 'A valid email address is required' }, 400));
+      .mockResolvedValueOnce(jsonResponse({ message: 'The login request was rejected' }, 400));
 
     render(<App />);
 
     await user.click(screen.getByRole('tab', { name: 'Create account' }));
+    expect(screen.queryByLabelText('Account type')).toBeNull();
     await user.type(screen.getByLabelText('Full name'), userProfile.name);
     await user.type(screen.getByLabelText('Email address'), userProfile.email);
-    await user.type(screen.getByLabelText('Password'), 'secure-password');
+    await user.type(screen.getByLabelText('Password'), 'Secure@password1');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     expect(await screen.findByText('Community Jazz Night')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
-    await user.type(screen.getByLabelText('Email address'), 'invalid@example.com');
-    await user.type(screen.getByLabelText('Password'), 'secure-password');
+    await user.type(screen.getByLabelText('Email address'), 'invalid@example.org');
+    expect(screen.getByLabelText('Email address').validity.valid).toBe(false);
+    await user.clear(screen.getByLabelText('Email address'));
+    await user.type(screen.getByLabelText('Email address'), 'unknown@gmail.com');
+    await user.type(screen.getByLabelText('Password'), 'Secure@password1');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByText('A valid email address is required')).toBeTruthy();
+    expect(await screen.findByText('The login request was rejected')).toBeTruthy();
     expect(fetch.mock.calls[0][0]).toBe('/api/auth/register');
   });
 
@@ -118,19 +151,19 @@ describe('App authentication and event discovery', () => {
 
     render(<App />);
     await user.type(screen.getByLabelText('Email address'), userProfile.email);
-    await user.type(screen.getByLabelText('Password'), 'secure-password');
+    await user.type(screen.getByLabelText('Password'), 'Secure@password1');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     await screen.findByText('No events match these filters.');
 
-    await user.type(screen.getByLabelText('Event name'), 'Jazz');
-    await user.selectOptions(screen.getByLabelText('Category'), 'concert');
+    await user.type(screen.getByLabelText('Search'), 'Jazz');
+    await user.selectOptions(screen.getByLabelText('Category'), 'CONCERT_MUSIC_FESTIVAL');
     await user.click(screen.getByRole('button', { name: 'Search events' }));
 
     expect(await screen.findByText('Community Jazz Night')).toBeTruthy();
     await waitFor(() => {
       expect(fetch.mock.calls[3][0]).toContain('/api/events/search?');
-      expect(fetch.mock.calls[3][0]).toContain('name=Jazz');
-      expect(fetch.mock.calls[3][0]).toContain('category=concert');
+      expect(fetch.mock.calls[3][0]).toContain('q=Jazz');
+      expect(fetch.mock.calls[3][0]).toContain('category=CONCERT_MUSIC_FESTIVAL');
     });
   });
 
@@ -146,7 +179,7 @@ describe('App authentication and event discovery', () => {
 
     render(<App />);
     await user.type(screen.getByLabelText('Email address'), userProfile.email);
-    await user.type(screen.getByLabelText('Password'), 'secure-password');
+    await user.type(screen.getByLabelText('Password'), 'Secure@password1');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     await user.clear(await screen.findByLabelText('Tickets for Community Jazz Night'));
@@ -173,14 +206,16 @@ describe('App authentication and event discovery', () => {
 
     render(<App />);
     await user.type(screen.getByLabelText('Email address'), userProfile.email);
-    await user.type(screen.getByLabelText('Password'), 'secure-password');
+    await user.type(screen.getByLabelText('Password'), 'Secure@password1');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     await user.click(await screen.findByRole('button', { name: /Cancel booking/ }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm cancellation' }));
 
     expect(fetch.mock.calls[3][0]).toBe(`/api/bookings/${booking._id}/cancel`);
     expect(fetch.mock.calls[3][1].method).toBe('POST');
     expect(await screen.findByText('Booking cancelled.')).toBeTruthy();
+    await user.click(screen.getByRole('tab', { name: 'cancelled' }));
     expect(await screen.findByText('Cancelled')).toBeTruthy();
   });
 
@@ -194,7 +229,7 @@ describe('App authentication and event discovery', () => {
 
     render(<App />);
     await user.type(screen.getByLabelText('Email address'), userProfile.email);
-    await user.type(screen.getByLabelText('Password'), 'secure-password');
+    await user.type(screen.getByLabelText('Password'), 'Secure@password1');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     await screen.findByText('Community Jazz Night');
     await user.click(screen.getByRole('button', { name: 'Book tickets' }));
@@ -205,19 +240,23 @@ describe('App authentication and event discovery', () => {
 
   it('shows event-management controls only for admin accounts', async () => {
     const user = userEvent.setup();
-    fetch
-      .mockResolvedValueOnce(jsonResponse({
-        user: { ...userProfile, role: 'admin' },
-        token: 'admin-token',
-      }))
-      .mockResolvedValueOnce(jsonResponse([]))
-      .mockResolvedValueOnce(jsonResponse([]));
+    fetch.mockImplementation((path) => {
+      if (path === '/api/auth/login') {
+        return Promise.resolve(jsonResponse({ user: { ...userProfile, role: 'ADMIN' }, token: 'admin-token' }));
+      }
+      if (path === '/api/events/categories') return Promise.resolve(jsonResponse([]));
+      if (path === '/api/events') return Promise.resolve(jsonResponse([event]));
+      return Promise.resolve(jsonResponse([]));
+    });
 
     render(<App />);
     await user.type(screen.getByLabelText('Email address'), userProfile.email);
-    await user.type(screen.getByLabelText('Password'), 'secure-password');
+    await user.type(screen.getByLabelText('Password'), 'Secure@password1');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByRole('heading', { name: 'Manage events' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Create events' })).toBeTruthy();
+    expect(await screen.findByText('Community Jazz Night')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'My bookings' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Book tickets' })).toBeNull();
   });
 });
