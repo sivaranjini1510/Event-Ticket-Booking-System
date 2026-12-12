@@ -1,13 +1,16 @@
 import { useState } from 'react';
 
 const initialCriteria = {
-  name: '',
-  venue: '',
+  q: '',
   category: '',
-  startDate: '',
-  endDate: '',
+  city: '',
+  fromDate: '',
+  toDate: '',
   minPrice: '',
   maxPrice: '',
+  availableOnly: '',
+  sort: 'startDateTime',
+  order: 'asc',
 };
 
 function formatEventDate(value) {
@@ -21,9 +24,13 @@ function formatEventDate(value) {
   }).format(new Date(value));
 }
 
-function EventCard({ event, bookingEventId, onBook }) {
+function EventCard({ event, bookingEventId, onBook, canBook }) {
   const [tickets, setTickets] = useState('1');
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const isBooking = bookingEventId === event._id;
+  const hasStarted = new Date(event.date).getTime() <= Date.now();
+  const restrictedAge = Number(event.categoryDetails?.ageLimit ?? 0);
+  const maxTickets = Math.min(event.seatsAvailable, event.maxTicketsPerBooking ?? 10);
 
   function submitBooking(formEvent) {
     formEvent.preventDefault();
@@ -32,7 +39,19 @@ function EventCard({ event, bookingEventId, onBook }) {
 
   return (
     <article className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl hover:shadow-indigo-950/5">
-      <div className="h-2 bg-gradient-to-r from-indigo-500 via-violet-500 to-rose-400" />
+      {event.imageUrl ? (
+        <img
+          alt=""
+          className="h-44 w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+          src={event.imageUrl}
+        />
+      ) : (
+        <div className="grid h-44 place-items-center bg-gradient-to-br from-indigo-100 via-violet-50 to-rose-100">
+          <span className="grid h-16 w-16 place-items-center rounded-2xl bg-white/80 text-2xl font-black text-indigo-600 shadow-sm">
+            {event.category?.[0]?.toUpperCase() ?? 'E'}
+          </span>
+        </div>
+      )}
       <div className="p-6">
         <div className="flex items-start justify-between gap-4">
           <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold uppercase tracking-wide text-indigo-700">
@@ -42,6 +61,11 @@ function EventCard({ event, bookingEventId, onBook }) {
         </div>
         <h3 className="mt-4 text-xl font-bold tracking-tight text-slate-900">{event.name}</h3>
         <p className="mt-2 text-sm text-slate-500">{event.venue}</p>
+        {event.description && (
+          <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-600">{event.description}</p>
+        )}
+        {restrictedAge > 0 && <p className="mt-2 text-sm font-semibold text-amber-700">Age limit: {restrictedAge}+</p>}
+        {event.categoryDetails?.dressCode && <p className="mt-1 text-sm text-slate-600">Dress code: {event.categoryDetails.dressCode}</p>}
         <p className="mt-4 text-sm font-semibold text-slate-700">{formatEventDate(event.date)}</p>
         <div className="mt-6 flex items-end justify-between border-t border-slate-100 pt-4">
           <div>
@@ -49,16 +73,19 @@ function EventCard({ event, bookingEventId, onBook }) {
             <p className="mt-1 text-lg font-bold text-slate-900">{Number(event.ticketPrice).toFixed(2)}</p>
           </div>
           <p className="text-sm text-slate-500">
-            {event.seatsAvailable} {event.seatsAvailable === 1 ? 'seat' : 'seats'} left
+            {event.seatsAvailable === 0
+              ? 'SOLD OUT'
+              : `${event.seatsAvailable} ${event.seatsAvailable === 1 ? 'seat' : 'seats'} left`}
           </p>
         </div>
-        <form className="mt-5 flex items-end gap-3" onSubmit={submitBooking}>
+        {canBook ? (
+          <form className="mt-5 flex items-end gap-3" onSubmit={submitBooking}>
           <label className="flex-1 text-sm font-semibold text-slate-700" htmlFor={`tickets-${event._id}`}>
             Tickets
             <input
               className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 font-normal outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
               id={`tickets-${event._id}`}
-              max={event.seatsAvailable}
+              max={maxTickets}
               min="1"
               onChange={(inputEvent) => setTickets(inputEvent.target.value)}
               required
@@ -67,14 +94,28 @@ function EventCard({ event, bookingEventId, onBook }) {
             />
             <span className="sr-only"> for {event.name}</span>
           </label>
+          {restrictedAge > 0 && (
+            <label className="flex items-center gap-2 text-xs text-slate-600">
+              <input checked={ageConfirmed} onChange={(inputEvent) => setAgeConfirmed(inputEvent.target.checked)} type="checkbox" />
+              I confirm all attendees meet the {restrictedAge}+ age requirement.
+            </label>
+          )}
+          <p className="text-right text-sm font-semibold text-slate-700" aria-live="polite">
+            Total: ₹{(Number(event.ticketPrice) * Number(tickets || 0)).toFixed(2)}
+          </p>
           <button
             className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={event.seatsAvailable < 1 || isBooking}
+            disabled={event.seatsAvailable < 1 || hasStarted || isBooking || Number(tickets) > maxTickets || (restrictedAge > 0 && !ageConfirmed)}
             type="submit"
           >
-            {isBooking ? 'Booking…' : 'Book tickets'}
+            {isBooking ? 'Booking…' : hasStarted ? 'Event started' : event.seatsAvailable === 0 ? 'Sold out' : 'Book tickets'}
           </button>
-        </form>
+          </form>
+        ) : (
+          <p className="mt-5 border-t border-slate-100 pt-4 text-sm font-medium text-slate-500">
+            Event listing
+          </p>
+        )}
       </div>
     </article>
   );
@@ -89,6 +130,9 @@ export default function EventDiscovery({
   bookingNotice,
   onBook,
   onSearch,
+  canBook = true,
+  pagination,
+  onPageChange,
 }) {
   const [criteria, setCriteria] = useState(initialCriteria);
 
@@ -124,21 +168,22 @@ export default function EventDiscovery({
       <form className="mt-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" onSubmit={submitSearch}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-sm font-semibold text-slate-700">
-            Event name
+            Search
             <input
               className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 font-normal outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
-              name="name"
+              name="q"
               onChange={updateCriteria}
-              value={criteria.name}
+              placeholder="Event, venue, or code"
+              value={criteria.q}
             />
           </label>
           <label className="text-sm font-semibold text-slate-700">
-            Venue
+            City
             <input
               className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 font-normal outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
-              name="venue"
+              name="city"
               onChange={updateCriteria}
-              value={criteria.venue}
+              value={criteria.city}
             />
           </label>
           <label className="text-sm font-semibold text-slate-700">
@@ -150,10 +195,21 @@ export default function EventDiscovery({
               value={criteria.category}
             >
               <option value="">All categories</option>
-              <option value="concert">Concert</option>
-              <option value="conference">Conference</option>
-              <option value="sports">Sports</option>
-              <option value="theatre">Theatre</option>
+              <optgroup label="LIVE ENTERTAINMENT & NIGHTLIFE">
+                <option value="CONCERT_MUSIC_FESTIVAL">Concerts & Music Festivals</option>
+                <option value="COMEDY_STAGE_SHOW">Comedy & Stage Shows</option>
+                <option value="NIGHTLIFE_CELEBRATION">Nightlife & Celebration</option>
+              </optgroup>
+              <optgroup label="FESTIVALS, CULTURE & SPORTS">
+                <option value="CULTURAL_FESTIVAL">Cultural Festivals</option>
+                <option value="SPORTS">Sports</option>
+                <option value="EXPERIENCE_ATTRACTION">Experiences & Attractions</option>
+              </optgroup>
+              <optgroup label="WORKSHOPS, BUSINESS & ONLINE">
+                <option value="WORKSHOP_CLASS">Workshops & Classes</option>
+                <option value="CONFERENCE_SUMMIT">Conferences & Summits</option>
+                <option value="ONLINE_HYBRID">Online & Hybrid</option>
+              </optgroup>
             </select>
           </label>
           <div className="grid grid-cols-2 gap-3">
@@ -161,20 +217,20 @@ export default function EventDiscovery({
               From
               <input
                 className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 font-normal outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
-                name="startDate"
+                name="fromDate"
                 onChange={updateCriteria}
                 type="date"
-                value={criteria.startDate}
+                value={criteria.fromDate}
               />
             </label>
             <label className="text-sm font-semibold text-slate-700">
               To
               <input
                 className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 font-normal outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
-                name="endDate"
+                name="toDate"
                 onChange={updateCriteria}
                 type="date"
-                value={criteria.endDate}
+                value={criteria.toDate}
               />
             </label>
           </div>
@@ -199,6 +255,18 @@ export default function EventDiscovery({
               type="number"
               value={criteria.maxPrice}
             />
+          </label>
+        </div>
+        <div className="mt-4 flex flex-wrap items-end gap-4">
+          <label className="text-sm font-semibold text-slate-700">Sort by
+            <select className="ml-2 rounded-lg border border-slate-200 bg-white px-3 py-2 font-normal" name="sort" onChange={updateCriteria} value={criteria.sort}>
+              <option value="startDateTime">Date</option><option value="ticketPrice">Price</option><option value="name">Name</option>
+            </select>
+          </label>
+          <label className="text-sm font-semibold text-slate-700">Availability
+            <select className="ml-2 rounded-lg border border-slate-200 bg-white px-3 py-2 font-normal" name="availableOnly" onChange={updateCriteria} value={criteria.availableOnly}>
+              <option value="">Any</option><option value="true">Available only</option>
+            </select>
           </label>
         </div>
         <div className="mt-5 flex flex-wrap gap-3">
@@ -246,9 +314,27 @@ export default function EventDiscovery({
               event={event}
               key={event._id}
               onBook={onBook}
+              canBook={canBook}
             />
           ))}
         </div>
+      )}
+      {!isLoading && pagination?.pages > 1 && (
+        <nav aria-label="Event pages" className="mt-8 flex items-center justify-center gap-4">
+          <button
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold disabled:opacity-40"
+            disabled={pagination.page <= 1}
+            onClick={() => onPageChange(pagination.page - 1)}
+            type="button"
+          >Previous</button>
+          <span aria-live="polite" className="text-sm text-slate-600">Page {pagination.page} of {pagination.pages} · {pagination.total} events</span>
+          <button
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold disabled:opacity-40"
+            disabled={pagination.page >= pagination.pages}
+            onClick={() => onPageChange(pagination.page + 1)}
+            type="button"
+          >Next</button>
+        </nav>
       )}
     </section>
   );

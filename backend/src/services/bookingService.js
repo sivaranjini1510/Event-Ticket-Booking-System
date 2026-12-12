@@ -3,6 +3,8 @@ import Booking from '../models/Booking.js';
 import Event from '../models/Event.js';
 import HttpError from '../errors/HttpError.js';
 
+const bookingReference = () => `BK-${Array.from({ length: 6 }, () => Math.floor(Math.random() * 36).toString(36)).join('').toUpperCase()}`;
+
 function validateId(id, label) {
   if (!mongoose.isValidObjectId(id)) {
     throw new HttpError(400, `${label} is invalid`);
@@ -26,6 +28,13 @@ export async function bookEvent(userId, eventId, tickets) {
   try {
     await session.withTransaction(async () => {
       const now = new Date();
+      const eventForLimit = await Event.findById(eventId).session(session);
+      if (!eventForLimit) {
+        throw new HttpError(404, 'Event not found');
+      }
+      if (tickets > eventForLimit.maxTicketsPerBooking) {
+        throw new HttpError(400, `Maximum ${eventForLimit.maxTicketsPerBooking} tickets are allowed per booking`);
+      }
       const event = await Event.findOneAndUpdate(
         {
           _id: eventId,
@@ -57,7 +66,9 @@ export async function bookEvent(userId, eventId, tickets) {
           user: userId,
           event: event._id,
           tickets,
+          unitPrice: event.ticketPrice,
           totalPrice,
+          bookingReference: bookingReference(),
           bookedAt: now,
           status: 'confirmed',
           eventSnapshot: {
@@ -67,6 +78,9 @@ export async function bookEvent(userId, eventId, tickets) {
             category: event.category,
             date: event.date,
             ticketPrice: event.ticketPrice,
+            ...(event.category === 'ONLINE_HYBRID' && event.categoryDetails?.meetingLink
+              ? { meetingLink: event.categoryDetails.meetingLink }
+              : {}),
           },
         }],
         { session },
@@ -82,9 +96,13 @@ export async function bookEvent(userId, eventId, tickets) {
 
 export async function listUserBookings(userId) {
   validateId(userId, 'User ID');
-  return Booking.find({ user: userId })
-    .populate('event', 'eventCode name venue category date ticketPrice')
+  const bookings = await Booking.find({ user: userId })
+    .populate('event', 'eventCode name venue city category categoryDetails date startDateTime endDateTime ticketPrice')
     .sort({ bookedAt: -1 });
+  return bookings.map((booking) => ({
+    ...booking.toObject(),
+    canCancel: booking.status === 'confirmed' && new Date(booking.eventSnapshot.date) > new Date(),
+  }));
 }
 
 export async function cancelBooking(userId, bookingId) {

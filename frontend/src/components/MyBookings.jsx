@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 function formatBookingDate(value) {
   return new Intl.DateTimeFormat(undefined, {
     weekday: 'short',
@@ -10,6 +12,14 @@ function formatBookingDate(value) {
 }
 
 export default function MyBookings({ bookings, isLoading, error, isCancelling, onCancel }) {
+  const [activeTab, setActiveTab] = useState('upcoming');
+  const [pendingCancel, setPendingCancel] = useState(null);
+  const visibleBookings = bookings.filter((booking) => {
+    const event = booking.eventSnapshot ?? (typeof booking.event === 'object' ? booking.event : null);
+    if (booking.status === 'cancelled') return activeTab === 'cancelled';
+    const hasFutureDate = new Date(event?.date).getTime() > Date.now();
+    return activeTab === (hasFutureDate ? 'upcoming' : 'past');
+  });
   return (
     <section aria-labelledby="bookings-heading" className="mt-16">
       <div>
@@ -17,6 +27,19 @@ export default function MyBookings({ bookings, isLoading, error, isCancelling, o
         <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900" id="bookings-heading">
           My bookings
         </h2>
+      </div>
+
+      <div aria-label="Booking status filters" className="mt-6 flex gap-2" role="tablist">
+        {['upcoming', 'past', 'cancelled'].map((tab) => (
+          <button
+            aria-selected={activeTab === tab}
+            className={`rounded-full px-4 py-2 text-sm font-semibold capitalize ${activeTab === tab ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}`}
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            role="tab"
+            type="button"
+          >{tab}</button>
+        ))}
       </div>
 
       {error && (
@@ -29,16 +52,20 @@ export default function MyBookings({ bookings, isLoading, error, isCancelling, o
         <p className="py-12 text-center text-sm font-medium text-slate-500" role="status">
           Loading your bookings…
         </p>
-      ) : error ? null : bookings.length === 0 ? (
+      ) : error ? null : visibleBookings.length === 0 ? (
         <p className="py-12 text-center text-sm font-medium text-slate-500">
-          You haven't booked any events yet.
+          {bookings.length === 0 ? "You haven't booked any events yet." : `No ${activeTab} bookings.`}
         </p>
       ) : (
         <div className="mt-7 grid gap-5 md:grid-cols-2">
-          {bookings.map((booking) => {
-            const event = booking.eventSnapshot ?? booking.event;
-            const canCancel = booking.status === 'confirmed'
-              && new Date(event.date).getTime() > Date.now();
+          {visibleBookings.map((booking) => {
+            const event = booking.eventSnapshot
+              ?? (typeof booking.event === 'object' ? booking.event : null);
+            if (!event) {
+              return null;
+            }
+            const canCancel = booking.canCancel ?? (booking.status === 'confirmed'
+              && new Date(event.date).getTime() > Date.now());
             const isCancellingThisBooking = isCancelling === booking._id;
 
             return (
@@ -79,6 +106,10 @@ export default function MyBookings({ bookings, isLoading, error, isCancelling, o
                     <dt className="text-slate-500">Booked on</dt>
                     <dd className="mt-1 font-semibold text-slate-800">{formatBookingDate(booking.bookedAt)}</dd>
                   </div>
+                  <div>
+                    <dt className="text-slate-500">Booking reference</dt>
+                    <dd className="mt-1 font-semibold text-slate-800">{booking.bookingReference ?? '—'}</dd>
+                  </div>
                 </dl>
 
                 {canCancel && (
@@ -86,15 +117,37 @@ export default function MyBookings({ bookings, isLoading, error, isCancelling, o
                     aria-label={`Cancel booking for ${event.name}`}
                     className="mt-5 rounded-lg border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={Boolean(isCancelling)}
-                    onClick={() => onCancel(booking._id)}
+                    onClick={() => setPendingCancel(booking)}
                     type="button"
                   >
                     {isCancellingThisBooking ? 'Cancelling…' : 'Cancel booking'}
                   </button>
                 )}
+                {booking.status === 'confirmed' && event.meetingLink && (
+                  <a className="mt-4 inline-block font-semibold text-indigo-700 underline" href={event.meetingLink} rel="noreferrer" target="_blank">
+                    Join online event
+                  </a>
+                )}
               </article>
             );
           })}
+        </div>
+      )}
+      {pendingCancel && (
+        <div aria-labelledby="cancel-booking-title" aria-modal="true" className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" role="dialog">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 className="text-lg font-bold" id="cancel-booking-title">Cancel this booking?</h3>
+            <p className="mt-2 text-sm text-slate-600">Seats will be released back to the event.</p>
+            <div className="mt-5 flex justify-end gap-3">
+              <button className="rounded-lg px-4 py-2 font-semibold text-slate-600" onClick={() => setPendingCancel(null)} type="button">Keep booking</button>
+              <button
+                className="rounded-lg bg-rose-600 px-4 py-2 font-semibold text-white"
+                disabled={Boolean(isCancelling)}
+                onClick={() => { onCancel(pendingCancel._id); setPendingCancel(null); }}
+                type="button"
+              >Confirm cancellation</button>
+            </div>
+          </div>
         </div>
       )}
     </section>

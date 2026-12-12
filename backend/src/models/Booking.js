@@ -8,6 +8,7 @@ const eventSnapshotSchema = new mongoose.Schema(
     category: { type: String, required: true },
     date: { type: Date, required: true },
     ticketPrice: { type: Number, required: true, min: 0 },
+    meetingLink: { type: String, trim: true, maxlength: 2048 },
   },
   { _id: false },
 );
@@ -35,10 +36,21 @@ const bookingSchema = new mongoose.Schema(
         message: 'Ticket count must be a whole number',
       },
     },
+    unitPrice: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
     totalPrice: {
       type: Number,
       required: true,
       min: 0,
+    },
+    bookingReference: {
+      type: String,
+      required: true,
+      unique: true,
+      match: /^BK-[A-Z0-9]{6}$/,
     },
     bookedAt: {
       type: Date,
@@ -60,7 +72,17 @@ const bookingSchema = new mongoose.Schema(
       required: true,
     },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: {
+      transform(_document, returned) {
+        if (returned.status !== 'confirmed' && returned.eventSnapshot) {
+          delete returned.eventSnapshot.meetingLink;
+        }
+        return returned;
+      },
+    },
+  },
 );
 
 bookingSchema.index({ user: 1, bookedAt: -1 });

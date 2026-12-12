@@ -1,10 +1,11 @@
 import { Router } from 'express';
-import { authenticate } from '../middleware/authenticate.js';
+import { authenticate, requireUser } from '../middleware/authenticate.js';
 import { cancelBooking, listUserBookings } from '../services/bookingService.js';
 
 const router = Router();
 
 router.use(authenticate);
+router.use(requireUser);
 
 router.get('/me', async (request, response) => {
   const bookings = await listUserBookings(request.auth.userId);

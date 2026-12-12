@@ -1,36 +1,47 @@
 import { Router } from 'express';
-import { authenticate, requireAdmin } from '../middleware/authenticate.js';
+import { authenticate, requireAdmin, requireUser } from '../middleware/authenticate.js';
 import {
-  addEventSeats,
   createEvent,
+  addEventSeats,
   deleteEvent,
+  getEventById,
   listUpcomingEvents,
   searchUpcomingEvents,
   updateEvent,
 } from '../services/eventService.js';
 import { bookEvent } from '../services/bookingService.js';
+import { categoryGroups } from '../events/categories.js';
 
 const router = Router();
 
 router.use(authenticate);
+
+router.get('/categories', (_request, response) => {
+  response.status(200).json(categoryGroups);
+});
 
 router.get('/search', async (request, response) => {
   const events = await searchUpcomingEvents(request.query);
   response.status(200).json(events);
 });
 
-router.get('/', async (_request, response) => {
-  const events = await listUpcomingEvents();
+router.get('/', async (request, response) => {
+  const events = await listUpcomingEvents(request.query);
   response.status(200).json(events);
 });
 
-router.post('/:id/book', async (request, response) => {
+router.get('/:id', async (request, response) => {
+  const event = await getEventById(request.params.id);
+  response.status(200).json(event);
+});
+
+router.post('/:id/book', requireUser, async (request, response) => {
   const booking = await bookEvent(request.auth.userId, request.params.id, request.body?.tickets);
   response.status(201).json(booking);
 });
 
 router.post('/', requireAdmin, async (request, response) => {
-  const event = await createEvent(request.body ?? {});
+  const event = await createEvent(request.body ?? {}, request.auth.userId);
   response.status(201).json(event);
 });
 
