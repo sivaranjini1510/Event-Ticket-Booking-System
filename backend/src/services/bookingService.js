@@ -1,9 +1,10 @@
+import { randomInt } from 'node:crypto';
 import mongoose from 'mongoose';
 import Booking from '../models/Booking.js';
 import Event from '../models/Event.js';
 import HttpError from '../errors/HttpError.js';
 
-const bookingReference = () => `BK-${Array.from({ length: 6 }, () => Math.floor(Math.random() * 36).toString(36)).join('').toUpperCase()}`;
+const bookingReference = () => `BK-${Array.from({ length: 6 }, () => randomInt(36).toString(36)).join('').toUpperCase()}`;
 
 function validateId(id, label) {
   if (!mongoose.isValidObjectId(id)) {
@@ -17,9 +18,83 @@ function validateTicketCount(tickets) {
   }
 }
 
-export async function bookEvent(userId, eventId, tickets) {
+const ticketMultipliers = { GENERAL: 1, VIP: 1.75, PREMIUM: 2.5 };
+const paymentMethods = ['demo_card', 'demo_upi', 'demo_netbanking'];
+const extraDetailFields = [
+  'participantDetails', 'sessionSelection', 'visitDate', 'timeSlot',
+  'organizationName', 'designation', 'participationMode',
+];
+
+function normalizeCheckout(input, event, tickets) {
+  const fullName = typeof input.fullName === 'string' ? input.fullName.trim() : '';
+  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+  const phoneNumber = typeof input.phoneNumber === 'string' ? input.phoneNumber.trim() : '';
+  if (fullName.length < 2 || fullName.length > 100) throw new HttpError(400, 'Full name must be between 2 and 100 characters');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new HttpError(400, 'A valid attendee email is required');
+  if (!/^\+?[0-9 ()-]{7,30}$/.test(phoneNumber)) throw new HttpError(400, 'A valid attendee phone number is required');
+
+  const ticketType = input.ticketType ?? 'GENERAL';
+  if (!Object.hasOwn(ticketMultipliers, ticketType)) throw new HttpError(400, 'Ticket type must be General, VIP, or Premium');
+  const paymentMethod = input.paymentMethod ?? 'demo_card';
+  if (!paymentMethods.includes(paymentMethod)) throw new HttpError(400, 'Select a supported demo payment method');
+  if (input.additionalDetails !== undefined
+    && (!input.additionalDetails || typeof input.additionalDetails !== 'object' || Array.isArray(input.additionalDetails))) {
+    throw new HttpError(400, 'Event details must be an object');
+  }
+
+  const preferredSeating = typeof input.preferredSeating === 'string' ? input.preferredSeating.trim() : '';
+  if (preferredSeating.length > 80) throw new HttpError(400, 'Preferred seating is too long');
+  const additionalDetails = {};
+  for (const [key, value] of Object.entries(input.additionalDetails ?? {})) {
+    if (!extraDetailFields.includes(key)) throw new HttpError(400, `Unsupported booking detail: ${key}`);
+    if (typeof value !== 'string' || value.trim().length > 500) throw new HttpError(400, `${key} must be text up to 500 characters`);
+    additionalDetails[key] = value.trim();
+  }
+
+  if (tickets > 1 && !additionalDetails.participantDetails) {
+    throw new HttpError(400, 'Participant details are required when booking multiple tickets');
+  }
+  if (event.category === 'EXPERIENCE_ATTRACTION') {
+    const visitDate = new Date(additionalDetails.visitDate ?? '');
+    if (!additionalDetails.visitDate || Number.isNaN(visitDate.getTime()) || visitDate < new Date(new Date().toDateString())) {
+      throw new HttpError(400, 'Choose a valid upcoming visit date');
+    }
+    if (additionalDetails.visitDate > event.startDateTime.toISOString().slice(0, 10)) {
+      throw new HttpError(400, 'Visit date must be on or before the event date');
+    }
+    if (!additionalDetails.timeSlot) throw new HttpError(400, 'Choose a visit time slot');
+  }
+  if (event.category === 'WORKSHOP_CLASS' && !additionalDetails.sessionSelection) {
+    throw new HttpError(400, 'Choose a workshop session');
+  }
+  if (event.category === 'CONFERENCE_SUMMIT'
+    && (!additionalDetails.organizationName || !additionalDetails.designation || !additionalDetails.sessionSelection)) {
+    throw new HttpError(400, 'Organization, designation, and session are required for conference bookings');
+  }
+  if (event.category === 'ONLINE_HYBRID') {
+    const mode = additionalDetails.participationMode;
+    if (!['Online', 'Offline'].includes(mode)) throw new HttpError(400, 'Choose online or offline participation');
+    if (event.categoryDetails?.mode === 'online' && mode !== 'Online') {
+      throw new HttpError(400, 'This event only supports online participation');
+    }
+  }
+  if (Number(event.categoryDetails?.ageLimit ?? 0) > 0 && input.ageConfirmed !== true) {
+    throw new HttpError(400, 'Confirm the event age requirement before booking');
+  }
+
+  return {
+    attendee: { fullName, email, phoneNumber },
+    ticketType,
+    preferredSeating,
+    additionalDetails,
+    paymentMethod,
+  };
+}
+
+export async function bookEvent(userId, eventId, input = {}) {
   validateId(userId, 'User ID');
   validateId(eventId, 'Event ID');
+  const tickets = input.tickets;
   validateTicketCount(tickets);
 
   const session = await mongoose.startSession();
@@ -32,6 +107,7 @@ export async function bookEvent(userId, eventId, tickets) {
       if (!eventForLimit) {
         throw new HttpError(404, 'Event not found');
       }
+      const checkout = normalizeCheckout(input, eventForLimit, tickets);
       if (tickets > eventForLimit.maxTicketsPerBooking) {
         throw new HttpError(400, `Maximum ${eventForLimit.maxTicketsPerBooking} tickets are allowed per booking`);
       }
@@ -56,19 +132,29 @@ export async function bookEvent(userId, eventId, tickets) {
         throw new HttpError(409, 'Not enough seats available');
       }
 
-      const totalPrice = Math.round((event.ticketPrice * tickets + Number.EPSILON) * 100) / 100;
+      const unitPrice = Math.round((event.ticketPrice * ticketMultipliers[checkout.ticketType] + Number.EPSILON) * 100) / 100;
+      const totalPrice = Math.round((unitPrice * tickets + Number.EPSILON) * 100) / 100;
       if (!Number.isFinite(totalPrice)) {
         throw new HttpError(400, 'Booking total is outside the supported price range');
       }
 
+      const reference = bookingReference();
       const [createdBooking] = await Booking.create(
         [{
           user: userId,
           event: event._id,
           tickets,
-          unitPrice: event.ticketPrice,
+          attendee: checkout.attendee,
+          ticketType: checkout.ticketType,
+          preferredSeating: checkout.preferredSeating,
+          additionalDetails: checkout.additionalDetails,
+          ageConfirmed: input.ageConfirmed === true,
+          paymentMethod: checkout.paymentMethod,
+          paymentStatus: 'succeeded',
+          qrPayload: `EVENT-TICKET:${reference}`,
+          unitPrice,
           totalPrice,
-          bookingReference: bookingReference(),
+          bookingReference: reference,
           bookedAt: now,
           status: 'confirmed',
           eventSnapshot: {
@@ -137,7 +223,7 @@ export async function cancelBooking(userId, bookingId) {
 
       const updatedBooking = await Booking.findOneAndUpdate(
         { _id: bookingId, user: userId, status: 'confirmed' },
-        { $set: { status: 'cancelled', cancelledAt: now } },
+        { $set: { status: 'cancelled', cancelledAt: now, paymentStatus: 'refunded' } },
         { returnDocument: 'after', session },
       );
       if (!updatedBooking) {

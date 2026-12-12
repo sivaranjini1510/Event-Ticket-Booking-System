@@ -269,6 +269,10 @@ export async function listUpcomingEvents(query = {}) {
   return searchUpcomingEvents(query);
 }
 
+export async function listAdminUpcomingEvents(adminId, now = new Date()) {
+  return Event.find({ createdBy: adminId, startDateTime: { $gt: now } }).sort({ startDateTime: 1 });
+}
+
 export async function getEventById(id) {
   validateEventId(id);
   const event = await Event.findById(id);

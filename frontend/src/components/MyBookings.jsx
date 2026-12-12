@@ -1,4 +1,26 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
+
+function TicketQr({ booking }) {
+  const [svg, setSvg] = useState('');
+  useEffect(() => {
+    let active = true;
+    QRCode.toString(booking.qrPayload ?? `EVENT-TICKET:${booking.bookingReference}`, {
+      type: 'svg', errorCorrectionLevel: 'M', margin: 2, width: 160,
+    }).then((result) => { if (active) setSvg(result); });
+    return () => { active = false; };
+  }, [booking.bookingReference, booking.qrPayload]);
+
+  return (
+    <div aria-label={`Digital ticket QR code for ${booking.bookingReference}`} className="mt-4 flex items-center gap-4 rounded-xl bg-slate-50 p-3">
+      {svg && <div className="h-32 w-32 shrink-0" dangerouslySetInnerHTML={{ __html: svg }} />}
+      <div className="text-sm text-slate-600">
+        <p className="font-semibold text-slate-900">Digital ticket</p>
+        <p>Show this QR code at the event.</p>
+      </div>
+    </div>
+  );
+}
 
 function formatBookingDate(value) {
   return new Intl.DateTimeFormat(undefined, {
@@ -111,6 +133,18 @@ export default function MyBookings({ bookings, isLoading, error, isCancelling, o
                     <dd className="mt-1 font-semibold text-slate-800">{booking.bookingReference ?? '—'}</dd>
                   </div>
                 </dl>
+
+                <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 text-sm">
+                  {booking.attendee?.fullName && <div><dt className="text-slate-500">Attendee</dt><dd className="mt-1 font-semibold">{booking.attendee.fullName}</dd></div>}
+                  {booking.attendee?.email && <div><dt className="text-slate-500">Email</dt><dd className="mt-1 font-semibold">{booking.attendee.email}</dd></div>}
+                  {booking.attendee?.phoneNumber && <div><dt className="text-slate-500">Phone</dt><dd className="mt-1 font-semibold">{booking.attendee.phoneNumber}</dd></div>}
+                  {booking.ticketType && <div><dt className="text-slate-500">Ticket type</dt><dd className="mt-1 font-semibold">{booking.ticketType}</dd></div>}
+                  {booking.paymentMethod && <div><dt className="text-slate-500">Payment method</dt><dd className="mt-1 font-semibold">{booking.paymentMethod.replace('demo_', '').toUpperCase()} (test)</dd></div>}
+                  {Object.entries(booking.additionalDetails ?? {}).map(([key, value]) => (
+                    <div key={key}><dt className="capitalize text-slate-500">{key.replace(/([A-Z])/g, ' $1')}</dt><dd className="mt-1 font-semibold">{value}</dd></div>
+                  ))}
+                </dl>
+                {booking.status === 'confirmed' && <TicketQr booking={booking} />}
 
                 {canCancel && (
                   <button

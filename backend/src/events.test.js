@@ -5,19 +5,23 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import app from './app.js';
 import { connectDatabase } from './database.js';
+import Event from './models/Event.js';
 import User from './models/User.js';
 import { promoteRegisteredUser, seedAdminAccount } from './services/adminService.js';
 
 const jwtSecret = 'event-test-secret-with-more-than-thirty-two-characters';
-const adminToken = createToken('ADMIN');
+const adminId = new mongoose.Types.ObjectId().toString();
+const otherAdminId = new mongoose.Types.ObjectId().toString();
+const adminToken = createToken('ADMIN', adminId);
+const otherAdminToken = createToken('ADMIN', otherAdminId);
 const userToken = createToken('USER');
 let mongoReplicaSet;
 
-function createToken(role) {
+function createToken(role, userId = new mongoose.Types.ObjectId().toString()) {
   return jwt.sign(
     { role },
     jwtSecret,
-    { subject: new mongoose.Types.ObjectId().toString(), expiresIn: '1h' },
+    { subject: userId, expiresIn: '1h' },
   );
 }
 
@@ -35,6 +39,25 @@ function eventPayload(overrides = {}) {
   };
 }
 
+function checkoutPayload(overrides = {}) {
+  const defaultDetails = {
+    organizationName: 'Incubyte',
+    designation: 'Engineer',
+    sessionSelection: 'Keynote',
+    ...(overrides.tickets > 1 ? { participantDetails: 'Taylor Guest, Sam Guest' } : {}),
+  };
+  return {
+    fullName: 'Taylor Guest',
+    email: 'taylor@gmail.com',
+    phoneNumber: '+919876543210',
+    tickets: 1,
+    ticketType: 'GENERAL',
+    paymentMethod: 'demo_card',
+    ...overrides,
+    additionalDetails: { ...defaultDetails, ...(overrides.additionalDetails ?? {}) },
+  };
+}
+
 function asUser(method, path, token) {
   return request(app)[method](path).set('Authorization', `Bearer ${token}`);
 }
@@ -47,6 +70,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await mongoose.connection.db.collection('events').deleteMany({});
+  await mongoose.connection.db.collection('bookings').deleteMany({});
   await mongoose.connection.db.collection('event_ticket_accounts').deleteMany({});
 });
 
@@ -58,7 +82,7 @@ afterAll(async () => {
 describe('Event API authorization', () => {
   it('provides event and sales statistics only to admins', async () => {
     const event = await asUser('post', '/api/events', adminToken).send(eventPayload({ ticketPrice: 75 }));
-    await asUser('post', `/api/events/${event.body._id}/book`, userToken).send({ tickets: 2 });
+    await asUser('post', `/api/events/${event.body._id}/book`, userToken).send(checkoutPayload({ tickets: 2, additionalDetails: { participantDetails: 'Taylor Guest, Sam Guest' } }));
 
     const adminResponse = await asUser('get', '/api/admin/stats', adminToken);
     const userResponse = await asUser('get', '/api/admin/stats', userToken);
@@ -118,6 +142,25 @@ describe('Event API authorization', () => {
 });
 
 describe('Event API', () => {
+  it('lists only upcoming events created by the signed-in admin', async () => {
+    await asUser('post', '/api/events', adminToken).send(eventPayload({ eventCode: 'OWN-001' }));
+    await asUser('post', '/api/events', otherAdminToken).send(eventPayload({ eventCode: 'OTHER-001' }));
+    await Event.create({
+      ...eventPayload({ eventCode: 'OWN-PAST-001', date: new Date(Date.now() - 60_000).toISOString() }),
+      startDateTime: new Date(Date.now() - 60_000),
+      createdBy: adminId,
+      totalSeats: 40,
+    });
+
+    const response = await asUser('get', '/api/events/mine', adminToken);
+    const userResponse = await asUser('get', '/api/events/mine', userToken);
+
+    expect(response.status).toBe(200);
+    expect(response.body.map((event) => event.eventCode)).toEqual(['OWN-001']);
+    expect(response.body[0].createdBy).toBe(adminId);
+    expect(userResponse.status).toBe(403);
+  });
+
   it('publishes the category groups and field schemas for dynamic event forms', async () => {
     const response = await asUser('get', '/api/events/categories', userToken);
 
@@ -163,7 +206,7 @@ describe('Event API', () => {
       .send(eventPayload({ eventCode: 'UPDATE-001' }));
     const second = await asUser('post', '/api/events', adminToken)
       .send(eventPayload({ eventCode: 'UPDATE-002' }));
-    await asUser('post', `/api/events/${first.body._id}/book`, userToken).send({ tickets: 2 });
+    await asUser('post', `/api/events/${first.body._id}/book`, userToken).send(checkoutPayload({ tickets: 2, additionalDetails: { participantDetails: 'Taylor Guest, Sam Guest' } }));
 
     const duplicate = await asUser('put', `/api/events/${second.body._id}`, adminToken)
       .send({ eventCode: 'UPDATE-001' });
@@ -211,12 +254,51 @@ describe('Event API', () => {
       categoryDetails: { mode: 'online', platform: 'Zoom', meetingLink: secretMeetingLink },
     }));
     const publicEvent = await asUser('get', `/api/events/${created.body._id}`, userToken);
-    const booking = await asUser('post', `/api/events/${created.body._id}/book`, userToken).send({ tickets: 1 });
+    const booking = await asUser('post', `/api/events/${created.body._id}/book`, userToken)
+      .send(checkoutPayload({ additionalDetails: { participationMode: 'Online' } }));
 
     expect(created.body.venue).toBe('Online');
     expect(created.body.categoryDetails.meetingLink).toBeUndefined();
     expect(publicEvent.body.categoryDetails.meetingLink).toBeUndefined();
     expect(booking.body.eventSnapshot.meetingLink).toBe(secretMeetingLink);
+  });
+
+  it('stores attendee, category, ticket, and demo payment details with the calculated total', async () => {
+    const created = await asUser('post', '/api/events', adminToken).send(eventPayload());
+    const response = await asUser('post', `/api/events/${created.body._id}/book`, userToken).send({
+      ...checkoutPayload({
+        tickets: 2,
+        additionalDetails: {
+          participantDetails: 'Taylor Guest, Sam Guest',
+          organizationName: 'Incubyte',
+          designation: 'Engineer',
+          sessionSelection: 'Keynote',
+        },
+      }),
+      ticketType: 'VIP',
+      preferredSeating: 'Front section',
+      paymentMethod: 'demo_upi',
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({
+      tickets: 2,
+      ticketType: 'VIP',
+      unitPrice: 131.25,
+      totalPrice: 262.5,
+      paymentMethod: 'demo_upi',
+      paymentStatus: 'succeeded',
+      attendee: {
+        fullName: 'Taylor Guest', email: 'taylor@gmail.com', phoneNumber: '+919876543210',
+      },
+      preferredSeating: 'Front section',
+      additionalDetails: {
+        organizationName: 'Incubyte', designation: 'Engineer', sessionSelection: 'Keynote',
+      },
+    });
+    expect(response.body.bookingReference).toMatch(/^BK-/);
+    expect(response.body.qrPayload).toBe(`EVENT-TICKET:${response.body.bookingReference}`);
+    expect(await mongoose.connection.db.collection('bookings').countDocuments()).toBe(1);
   });
 
   it('lists only upcoming events in date order', async () => {

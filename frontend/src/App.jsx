@@ -8,7 +8,6 @@ import {
   CalendarDays,
   LayoutDashboard,
   LogOut,
-  Search,
   Settings,
   Ticket,
   UserRound,
@@ -32,6 +31,9 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [events, setEvents] = useState([]);
+  const [bookEvents, setBookEvents] = useState([]);
+  const [bookEventsLoading, setBookEventsLoading] = useState(false);
+  const [bookEventsError, setBookEventsError] = useState('');
   const [eventPagination, setEventPagination] = useState({ page: 1, pages: 1, total: 0 });
   const [eventError, setEventError] = useState('');
   const [eventsLoading, setEventsLoading] = useState(false);
@@ -54,7 +56,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!session?.token) {
+    if (!session?.token || session.user.role === 'ADMIN') {
       setEvents([]);
       setEventsLoading(false);
       setEventError('');
@@ -97,6 +99,35 @@ export default function App() {
 
     return () => controller.abort();
   }, [session, appliedFilters, dataRevision, handleExpiredSession]);
+
+  useEffect(() => {
+    if (!session?.token || session.user.role !== 'USER') {
+      setBookEvents([]);
+      setBookEventsLoading(false);
+      setBookEventsError('');
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setBookEventsLoading(true);
+    setBookEventsError('');
+    apiRequest('/api/events', { token: session.token, signal: controller.signal })
+      .then((result) => {
+        const resultEvents = Array.isArray(result) ? result : result?.events;
+        if (!Array.isArray(resultEvents)) throw new Error('The server returned an invalid event list');
+        setBookEvents(resultEvents);
+      })
+      .catch((error) => {
+        if (error.name === 'AbortError') return;
+        if (error.status === 401) handleExpiredSession();
+        else setBookEventsError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setBookEventsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [session, dataRevision, handleExpiredSession]);
 
   useEffect(() => {
     if (!session?.token || session.user.role !== 'USER') {
@@ -174,7 +205,7 @@ export default function App() {
     }
   }
 
-  async function handleBook(eventId, tickets) {
+  async function handleBook(eventId, checkout) {
     if (session?.user.role !== 'USER') {
       return;
     }
@@ -186,7 +217,7 @@ export default function App() {
       const result = await apiRequest(`/api/events/${eventId}/book`, {
         method: 'POST',
         token: session.token,
-        body: { tickets },
+        body: checkout,
       });
       if (!result?._id || result.status !== 'confirmed') {
         throw new Error('The server returned an invalid booking confirmation');
@@ -283,7 +314,9 @@ export default function App() {
           <nav aria-label="Mobile dashboard navigation" className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-5 pb-3 lg:hidden">
             {[
               ['dashboard', 'Dashboard'],
-              ['browse', 'Browse'],
+              ...(session.user.role === 'USER'
+                ? [['search', 'Search Events'], ['book', 'Book Events']]
+                : [['upcoming', 'Upcoming Events']]),
               ...(session.user.role === 'USER'
                 ? [['bookings', 'My Bookings']]
                 : [['manage', 'Create Events']]),
@@ -310,11 +343,9 @@ export default function App() {
             <nav aria-label="Dashboard navigation" className="mt-4 space-y-1">
               {[
                 ['dashboard', 'Dashboard', LayoutDashboard],
-                ['browse', 'Browse Events', CalendarDays],
-                ['search', 'Search Events', Search],
                 ...(session.user.role === 'USER'
-                  ? [['bookings', 'My Bookings', Ticket]]
-                  : [['manage', 'Create Events', Settings]]),
+                  ? [['search', 'Search Events', CalendarDays], ['book', 'Book Events', Ticket], ['bookings', 'My Bookings', Ticket]]
+                  : [['upcoming', 'Upcoming Events', CalendarDays], ['manage', 'Create Events', Settings]]),
                 ['profile', 'Profile', UserRound],
               ].map(([id, label, Icon]) => (
                 <button
@@ -362,21 +393,21 @@ export default function App() {
           {session.user.role === 'ADMIN' && (
             <div id="manage" className="scroll-mt-6">
               <AdminEventPanel
-                events={events}
                 onMutation={() => setDataRevision((revision) => revision + 1)}
                 onUnauthorized={handleExpiredSession}
+                refreshKey={dataRevision}
                 token={session.token}
               />
             </div>
           )}
 
-          <div id="browse" className="scroll-mt-6">
-            <div id="search" className="scroll-mt-6">
+          {session.user.role === 'USER' && (
+            <>
               <EventDiscovery
-                bookingEventId={bookingEventId}
-                bookingError={bookingActionError}
-                bookingNotice={bookingNotice}
-                bookingConfirmation={bookingConfirmation}
+                bookingEventId={null}
+                bookingError=""
+                bookingNotice=""
+                bookingConfirmation={null}
                 error={eventError}
                 events={events}
                 isLoading={eventsLoading}
@@ -384,10 +415,28 @@ export default function App() {
                 onSearch={setAppliedFilters}
                 pagination={eventPagination}
                 onPageChange={(page) => setAppliedFilters((filters) => ({ ...filters, page }))}
-                canBook={session.user.role === 'USER'}
+                canBook={false}
+                heading="Search Events"
+                sectionId="search"
               />
-            </div>
-          </div>
+              <EventDiscovery
+                bookingEventId={bookingEventId}
+                bookingError={bookingActionError}
+                bookingNotice={bookingNotice}
+                bookingConfirmation={bookingConfirmation}
+                error={bookEventsError}
+                events={bookEvents}
+                isLoading={bookEventsLoading}
+                onBook={handleBook}
+                onSearch={() => {}}
+                canBook
+                heading="Book Events"
+                sectionId="book"
+                showFilters={false}
+                attendee={session.user}
+              />
+            </>
+          )}
           {session.user.role === 'USER' && (
             <div id="bookings" className="scroll-mt-6">
               <MyBookings

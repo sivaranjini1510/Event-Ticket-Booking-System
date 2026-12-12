@@ -42,13 +42,14 @@ function eventPayload(draft, category, updating = false) {
   };
 }
 
-export default function AdminEventPanel({ token, onMutation, onUnauthorized, events = [] }) {
+export default function AdminEventPanel({ token, onMutation, onUnauthorized, refreshKey = 0 }) {
   const [draft, setDraft] = useState(emptyDraft);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [categoryGroups, setCategoryGroups] = useState([]);
   const [dashboardStats, setDashboardStats] = useState(null);
+  const [events, setEvents] = useState([]);
   const [editingEventId, setEditingEventId] = useState(null);
   const [seatDrafts, setSeatDrafts] = useState({});
 
@@ -57,16 +58,18 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized, eve
     Promise.all([
       apiRequest('/api/events/categories', { token, signal: controller.signal }),
       apiRequest('/api/admin/stats', { token, signal: controller.signal }),
+      apiRequest('/api/events/mine', { token, signal: controller.signal }),
     ])
-      .then(([groups, stats]) => {
+      .then(([groups, stats, ownedEvents]) => {
         setCategoryGroups(Array.isArray(groups) ? groups.filter((group) => Array.isArray(group.categories)) : []);
         if (stats && !Array.isArray(stats)) setDashboardStats(stats);
+        setEvents(Array.isArray(ownedEvents) ? ownedEvents : []);
       })
       .catch((requestError) => {
         if (requestError.name !== 'AbortError' && requestError.status === 401) onUnauthorized();
       });
     return () => controller.abort();
-  }, [token, onUnauthorized]);
+  }, [token, onUnauthorized, refreshKey]);
 
   const categoryOptions = useMemo(() => categoryGroups.flatMap((group) => group.categories ?? []), [categoryGroups]);
   const selectedCategory = categoryOptions.find(({ value }) => value === draft.category);
@@ -416,7 +419,7 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized, eve
       </form>
       <div className="mt-8 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full min-w-[800px] text-left text-sm">
-          <caption className="px-5 py-4 text-left text-lg font-bold">Manage events</caption>
+          <caption className="px-5 py-4 text-left text-lg font-bold" id="upcoming">Your upcoming events</caption>
           <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr><th className="px-5 py-3">Event</th><th className="px-4 py-3">City</th><th className="px-4 py-3">Starts</th><th className="px-4 py-3">Seats</th><th className="px-4 py-3">Actions</th></tr>
           </thead>

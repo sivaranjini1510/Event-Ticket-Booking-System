@@ -93,7 +93,7 @@ Typical success responses:
 ```
 
 ```json
-{"bookingReference":"BK-ABC123","tickets":2,"unitPrice":750,"totalPrice":1500,"status":"confirmed"}
+{"bookingReference":"BK-ABC123","tickets":2,"ticketType":"VIP","unitPrice":1312.5,"totalPrice":2625,"paymentMethod":"demo_upi","paymentStatus":"succeeded","status":"confirmed"}
 ```
 
 Example booking request:
@@ -103,8 +103,19 @@ POST /api/events/665bbd69a26a1c279721a1a4/book
 Authorization: Bearer <token>
 Content-Type: application/json
 
-{"tickets":2}
+{
+  "fullName":"Asha Rao",
+  "email":"asha@gmail.com",
+  "phoneNumber":"+919876543210",
+  "tickets":2,
+  "ticketType":"VIP",
+  "preferredSeating":"Front section",
+  "additionalDetails":{"participantDetails":"Asha Rao, Sam Rao"},
+  "paymentMethod":"demo_upi"
+}
 ```
+
+Checkout currently uses a test payment flow. Card, UPI, and net banking options record a successful simulated payment and do not charge real money. General tickets use the event's base price; VIP and Premium use the server-calculated 1.75× and 2.5× rates. Confirmed bookings persist attendee and category-specific details and include a unique booking reference used by the digital ticket QR code.
 
 ## Verification and evidence
 

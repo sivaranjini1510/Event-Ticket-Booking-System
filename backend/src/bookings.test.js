@@ -28,6 +28,18 @@ function requestAs(method, path, token) {
   return request(app)[method](path).set('Authorization', `Bearer ${token}`);
 }
 
+function checkoutPayload(tickets = 1) {
+  return {
+    fullName: 'Taylor Guest',
+    email: 'taylor@gmail.com',
+    phoneNumber: '+919876543210',
+    tickets,
+    ticketType: 'GENERAL',
+    paymentMethod: 'demo_card',
+    additionalDetails: tickets > 1 ? { participantDetails: 'Taylor Guest, Sam Guest' } : {},
+  };
+}
+
 async function createEvent(overrides = {}) {
   return Event.create({
     eventCode: `BOOK-${new mongoose.Types.ObjectId().toString().slice(-8)}`,
@@ -66,7 +78,7 @@ describe('Booking API authentication', () => {
 
     const bookResponse = await request(app)
       .post(`/api/events/${event.id}/book`)
-      .send({ tickets: 1 });
+      .send(checkoutPayload(1));
     const historyResponse = await request(app).get('/api/bookings/me');
 
     expect(bookResponse.status).toBe(401);
@@ -79,7 +91,7 @@ describe('POST /api/events/:id/book', () => {
     const event = await createEvent({ seatsAvailable: 5 });
 
     const response = await requestAs('post', `/api/events/${event.id}/book`, adminToken)
-      .send({ tickets: 1 });
+      .send(checkoutPayload(1));
     const storedEvent = await Event.findById(event.id);
 
     expect(response.status).toBe(403);
@@ -90,7 +102,7 @@ describe('POST /api/events/:id/book', () => {
     const event = await createEvent({ ticketPrice: 19.5, seatsAvailable: 5 });
 
     const response = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)
-      .send({ tickets: 3 });
+      .send(checkoutPayload(3));
     const storedEvent = await Event.findById(event.id);
 
     expect(response.status).toBe(201);
@@ -116,7 +128,7 @@ describe('POST /api/events/:id/book', () => {
     const event = await createEvent({ ticketPrice: 0.1, seatsAvailable: 4 });
 
     const response = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)
-      .send({ tickets: 3 });
+      .send(checkoutPayload(3));
     await Event.updateOne({ _id: event._id }, { $set: { ticketPrice: 99 } });
     const historyResponse = await requestAs('get', '/api/bookings/me', ownerToken);
 
@@ -129,7 +141,7 @@ describe('POST /api/events/:id/book', () => {
     const event = await createEvent({ seatsAvailable: 5 });
 
     const response = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)
-      .send({ tickets });
+      .send(checkoutPayload(tickets));
     const storedEvent = await Event.findById(event.id);
 
     expect(response.status).toBe(400);
@@ -149,7 +161,7 @@ describe('POST /api/events/:id/book', () => {
     const event = await createEvent({ seatsAvailable: 2 });
 
     const response = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)
-      .send({ tickets: 3 });
+      .send(checkoutPayload(3));
     const storedEvent = await Event.findById(event.id);
 
     expect(response.status).toBe(409);
@@ -161,7 +173,7 @@ describe('POST /api/events/:id/book', () => {
     const event = await createEvent({ seatsAvailable: 5, maxTicketsPerBooking: 2 });
 
     const response = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)
-      .send({ tickets: 3 });
+      .send(checkoutPayload(3));
     const storedEvent = await Event.findById(event.id);
 
     expect(response.status).toBe(400);
@@ -173,7 +185,7 @@ describe('POST /api/events/:id/book', () => {
     const event = await createEvent({ date: new Date(Date.now() - 60_000), seatsAvailable: 4 });
 
     const response = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)
-      .send({ tickets: 1 });
+      .send(checkoutPayload(1));
     const storedEvent = await Event.findById(event.id);
 
     expect(response.status).toBe(400);
@@ -185,7 +197,7 @@ describe('POST /api/events/:id/book', () => {
     const event = await createEvent({ seatsAvailable: 3, totalSeats: 3, maxTicketsPerBooking: 10 });
 
     const responses = await Promise.all(Array.from({ length: 10 }, (_, index) =>
-      requestAs('post', `/api/events/${event.id}/book`, index % 2 ? ownerToken : otherUserToken).send({ tickets: 1 })));
+      requestAs('post', `/api/events/${event.id}/book`, index % 2 ? ownerToken : otherUserToken).send(checkoutPayload(1))));
     const storedEvent = await Event.findById(event.id);
     const bookings = await mongoose.connection.db.collection('bookings').find({ event: event._id }).toArray();
 
@@ -205,8 +217,8 @@ describe('GET /api/bookings/me', () => {
 
   it('returns only the logged-in user bookings', async () => {
     const event = await createEvent();
-    await requestAs('post', `/api/events/${event.id}/book`, ownerToken).send({ tickets: 1 });
-    await requestAs('post', `/api/events/${event.id}/book`, otherUserToken).send({ tickets: 1 });
+    await requestAs('post', `/api/events/${event.id}/book`, ownerToken).send(checkoutPayload(1));
+    await requestAs('post', `/api/events/${event.id}/book`, otherUserToken).send(checkoutPayload(1));
 
     const response = await requestAs('get', '/api/bookings/me', ownerToken);
 
@@ -221,7 +233,7 @@ describe('POST /api/bookings/:id/cancel', () => {
   it('does not allow admins to cancel customer bookings', async () => {
     const event = await createEvent();
     const bookingResponse = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)
-      .send({ tickets: 1 });
+      .send(checkoutPayload(1));
 
     const response = await requestAs(
       'post',
@@ -237,7 +249,7 @@ describe('POST /api/bookings/:id/cancel', () => {
   it('allows only the booking owner to cancel', async () => {
     const event = await createEvent();
     const bookingResponse = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)
-      .send({ tickets: 2 });
+      .send(checkoutPayload(2));
 
     const response = await requestAs(
       'post',
@@ -253,7 +265,7 @@ describe('POST /api/bookings/:id/cancel', () => {
   it('cancels once, marks the booking cancelled, and restores its seats', async () => {
     const event = await createEvent({ seatsAvailable: 6 });
     const bookingResponse = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)
-      .send({ tickets: 3 });
+      .send(checkoutPayload(3));
 
     const firstCancellation = await requestAs(
       'post',
@@ -277,7 +289,7 @@ describe('POST /api/bookings/:id/cancel', () => {
   it('prevents cancellation after an event starts', async () => {
     const event = await createEvent({ seatsAvailable: 4 });
     const bookingResponse = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)
-      .send({ tickets: 2 });
+      .send(checkoutPayload(2));
     await Event.updateOne({ _id: event._id }, { $set: { date: new Date(Date.now() - 60_000) } });
 
     const response = await requestAs(

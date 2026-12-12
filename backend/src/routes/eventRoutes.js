@@ -6,6 +6,7 @@ import {
   deleteEvent,
   getEventById,
   listUpcomingEvents,
+  listAdminUpcomingEvents,
   searchUpcomingEvents,
   updateEvent,
 } from '../services/eventService.js';
@@ -25,6 +26,11 @@ router.get('/search', async (request, response) => {
   response.status(200).json(events);
 });
 
+router.get('/mine', requireAdmin, async (request, response) => {
+  const events = await listAdminUpcomingEvents(request.auth.userId);
+  response.status(200).json(events);
+});
+
 router.get('/', async (request, response) => {
   const events = await listUpcomingEvents(request.query);
   response.status(200).json(events);
@@ -36,7 +42,7 @@ router.get('/:id', async (request, response) => {
 });
 
 router.post('/:id/book', requireUser, async (request, response) => {
-  const booking = await bookEvent(request.auth.userId, request.params.id, request.body?.tickets);
+  const booking = await bookEvent(request.auth.userId, request.params.id, request.body ?? {});
   response.status(201).json(booking);
 });
 

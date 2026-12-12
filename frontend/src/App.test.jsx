@@ -63,6 +63,7 @@ describe('App authentication and event discovery', () => {
     fetch
       .mockResolvedValueOnce(jsonResponse({ user: userProfile, token: 'signed-token' }))
       .mockResolvedValueOnce(jsonResponse([event]))
+      .mockResolvedValueOnce(jsonResponse([event]))
       .mockResolvedValueOnce(jsonResponse([]));
 
     render(<App />);
@@ -117,6 +118,7 @@ describe('App authentication and event discovery', () => {
     fetch
       .mockResolvedValueOnce(jsonResponse({ user: userProfile, token: 'registered-token' }))
       .mockResolvedValueOnce(jsonResponse([event]))
+      .mockResolvedValueOnce(jsonResponse([event]))
       .mockResolvedValueOnce(jsonResponse([]))
       .mockResolvedValueOnce(jsonResponse({ message: 'The login request was rejected' }, 400));
 
@@ -148,23 +150,26 @@ describe('App authentication and event discovery', () => {
       .mockResolvedValueOnce(jsonResponse({ user: userProfile, token: 'signed-token' }))
       .mockResolvedValueOnce(jsonResponse([]))
       .mockResolvedValueOnce(jsonResponse([]))
+      .mockResolvedValueOnce(jsonResponse([]))
       .mockResolvedValueOnce(jsonResponse([event]));
 
     render(<App />);
     await user.type(screen.getByLabelText('Email address'), userProfile.email);
     await user.type(screen.getByLabelText('Password'), 'Secure@password1');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    await screen.findByText('No events match these filters.');
+    await screen.findAllByText('No events match these filters.');
+    expect(screen.getAllByRole('button', { name: 'Search Events' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Book Events' })).toBeTruthy();
 
     await user.type(screen.getByLabelText('Search'), 'Jazz');
     await user.selectOptions(screen.getByLabelText('Category'), 'CONCERT_MUSIC_FESTIVAL');
     await user.click(screen.getByRole('button', { name: 'Search events' }));
 
-    expect(await screen.findByText('Community Jazz Night')).toBeTruthy();
+    expect(await screen.findAllByText('Community Jazz Night')).toBeTruthy();
     await waitFor(() => {
-      expect(fetch.mock.calls[3][0]).toContain('/api/events/search?');
-      expect(fetch.mock.calls[3][0]).toContain('q=Jazz');
-      expect(fetch.mock.calls[3][0]).toContain('category=CONCERT_MUSIC_FESTIVAL');
+      expect(fetch.mock.calls[4][0]).toContain('/api/events/search?');
+      expect(fetch.mock.calls[4][0]).toContain('q=Jazz');
+      expect(fetch.mock.calls[4][0]).toContain('category=CONCERT_MUSIC_FESTIVAL');
     });
   });
 
@@ -173,8 +178,10 @@ describe('App authentication and event discovery', () => {
     fetch
       .mockResolvedValueOnce(jsonResponse({ user: userProfile, token: 'signed-token' }))
       .mockResolvedValueOnce(jsonResponse([event]))
+      .mockResolvedValueOnce(jsonResponse([event]))
       .mockResolvedValueOnce(jsonResponse([]))
       .mockResolvedValueOnce(jsonResponse(booking, 201))
+      .mockResolvedValueOnce(jsonResponse([{ ...event, seatsAvailable: 38 }]))
       .mockResolvedValueOnce(jsonResponse([{ ...event, seatsAvailable: 38 }]))
       .mockResolvedValueOnce(jsonResponse([booking]));
 
@@ -186,15 +193,27 @@ describe('App authentication and event discovery', () => {
     await user.clear(await screen.findByLabelText('Tickets for Community Jazz Night'));
     await user.type(screen.getByLabelText('Tickets for Community Jazz Night'), '2');
     await user.click(screen.getByRole('button', { name: 'Book tickets' }));
-    await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
+    await user.type(screen.getByLabelText('Phone number'), '+919876543210');
+    await user.type(screen.getByLabelText('Participant names (one per ticket)'), 'Taylor Guest, Sam Guest');
+    await user.click(screen.getByRole('button', { name: 'Pay and confirm booking' }));
 
     expect(await screen.findByText('Booking confirmed.')).toBeTruthy();
     expect(await screen.findAllByText('BK-ABC123')).toBeTruthy();
+    const digitalTicket = await screen.findByLabelText('Digital ticket QR code for BK-ABC123');
+    await waitFor(() => expect(digitalTicket.querySelector('svg')).toBeTruthy());
     expect(await screen.findByText('150.00')).toBeTruthy();
-    expect(fetch.mock.calls[3][0]).toBe(`/api/events/${event._id}/book`);
-    expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({ tickets: 2 });
-    expect(fetch.mock.calls[3][1].headers.Authorization).toBe('Bearer signed-token');
-    expect(await screen.findByText('38 seats left')).toBeTruthy();
+    expect(fetch.mock.calls[4][0]).toBe(`/api/events/${event._id}/book`);
+    expect(JSON.parse(fetch.mock.calls[4][1].body)).toMatchObject({
+      tickets: 2,
+      fullName: userProfile.name,
+      email: userProfile.email,
+      phoneNumber: '+919876543210',
+      ticketType: 'GENERAL',
+      paymentMethod: 'demo_card',
+      additionalDetails: { participantDetails: 'Taylor Guest, Sam Guest' },
+    });
+    expect(fetch.mock.calls[4][1].headers.Authorization).toBe('Bearer signed-token');
+    expect(await screen.findAllByText('38 seats left')).toBeTruthy();
   });
 
   it('cancels an eligible booking and refreshes the booking history', async () => {
@@ -202,8 +221,10 @@ describe('App authentication and event discovery', () => {
     fetch
       .mockResolvedValueOnce(jsonResponse({ user: userProfile, token: 'signed-token' }))
       .mockResolvedValueOnce(jsonResponse([event]))
+      .mockResolvedValueOnce(jsonResponse([event]))
       .mockResolvedValueOnce(jsonResponse([booking]))
       .mockResolvedValueOnce(jsonResponse({ ...booking, status: 'cancelled' }))
+      .mockResolvedValueOnce(jsonResponse([event]))
       .mockResolvedValueOnce(jsonResponse([event]))
       .mockResolvedValueOnce(jsonResponse([{ ...booking, status: 'cancelled' }]));
 
@@ -215,8 +236,8 @@ describe('App authentication and event discovery', () => {
     await user.click(await screen.findByRole('button', { name: /Cancel booking/ }));
     await user.click(await screen.findByRole('button', { name: 'Confirm cancellation' }));
 
-    expect(fetch.mock.calls[3][0]).toBe(`/api/bookings/${booking._id}/cancel`);
-    expect(fetch.mock.calls[3][1].method).toBe('POST');
+    expect(fetch.mock.calls[4][0]).toBe(`/api/bookings/${booking._id}/cancel`);
+    expect(fetch.mock.calls[4][1].method).toBe('POST');
     expect(await screen.findByText('Booking cancelled.')).toBeTruthy();
     await user.click(screen.getByRole('tab', { name: 'cancelled' }));
     expect(await screen.findByText('Cancelled')).toBeTruthy();
@@ -227,6 +248,7 @@ describe('App authentication and event discovery', () => {
     fetch
       .mockResolvedValueOnce(jsonResponse({ user: userProfile, token: 'signed-token' }))
       .mockResolvedValueOnce(jsonResponse([event]))
+      .mockResolvedValueOnce(jsonResponse([event]))
       .mockResolvedValueOnce(jsonResponse([]))
       .mockResolvedValueOnce(jsonResponse({ message: 'Not enough seats available' }, 409));
 
@@ -234,12 +256,13 @@ describe('App authentication and event discovery', () => {
     await user.type(screen.getByLabelText('Email address'), userProfile.email);
     await user.type(screen.getByLabelText('Password'), 'Secure@password1');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    await screen.findByText('Community Jazz Night');
+    await screen.findAllByText('Community Jazz Night');
     await user.click(screen.getByRole('button', { name: 'Book tickets' }));
-    await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
+    await user.type(screen.getByLabelText('Phone number'), '+919876543210');
+    await user.click(screen.getByRole('button', { name: 'Pay and confirm booking' }));
 
     expect(await screen.findByText('Not enough seats available')).toBeTruthy();
-    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(fetch).toHaveBeenCalledTimes(5);
   });
 
   it('shows event-management controls only for admin accounts', async () => {
@@ -249,6 +272,7 @@ describe('App authentication and event discovery', () => {
         return Promise.resolve(jsonResponse({ user: { ...userProfile, role: 'ADMIN' }, token: 'admin-token' }));
       }
       if (path === '/api/events/categories') return Promise.resolve(jsonResponse([]));
+      if (path === '/api/events/mine') return Promise.resolve(jsonResponse([event]));
       if (path === '/api/events') return Promise.resolve(jsonResponse([event]));
       return Promise.resolve(jsonResponse([]));
     });
@@ -260,6 +284,9 @@ describe('App authentication and event discovery', () => {
 
     expect(await screen.findByRole('heading', { name: 'Create events' })).toBeTruthy();
     expect(await screen.findAllByText('Community Jazz Night')).toBeTruthy();
+    expect(screen.getByText('Your upcoming events')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Browse Events' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Search Events' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'My bookings' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Book tickets' })).toBeNull();
   });

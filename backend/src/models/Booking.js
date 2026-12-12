@@ -13,6 +13,12 @@ const eventSnapshotSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const attendeeSchema = new mongoose.Schema({
+  fullName: { type: String, trim: true, maxlength: 100 },
+  email: { type: String, trim: true, lowercase: true, maxlength: 254 },
+  phoneNumber: { type: String, trim: true, maxlength: 30 },
+}, { _id: false });
+
 const bookingSchema = new mongoose.Schema(
   {
     user: {
@@ -36,6 +42,14 @@ const bookingSchema = new mongoose.Schema(
         message: 'Ticket count must be a whole number',
       },
     },
+    attendee: { type: attendeeSchema, default: () => ({}) },
+    ticketType: { type: String, enum: ['GENERAL', 'VIP', 'PREMIUM'], default: 'GENERAL' },
+    preferredSeating: { type: String, trim: true, maxlength: 80, default: '' },
+    additionalDetails: { type: mongoose.Schema.Types.Mixed, default: {} },
+    ageConfirmed: { type: Boolean, default: false },
+    paymentMethod: { type: String, enum: ['demo_card', 'demo_upi', 'demo_netbanking'], default: 'demo_card' },
+    paymentStatus: { type: String, enum: ['succeeded', 'refunded'], default: 'succeeded' },
+    qrPayload: { type: String, trim: true },
     unitPrice: {
       type: Number,
       required: true,
