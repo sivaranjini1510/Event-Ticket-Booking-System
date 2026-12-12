@@ -8,6 +8,8 @@
   "scripts": {
     "dev:backend": "npm run dev --workspace backend",
     "dev:frontend": "npm run dev --workspace frontend",
+    "seed:admin": "npm run seed:admin --workspace backend",
+    "seed:events": "npm run seed:events --workspace backend",
     "test:backend": "npm test --workspace backend",
     "test:frontend": "npm test --workspace frontend",
     "test": "npm run test:backend && npm run test:frontend"

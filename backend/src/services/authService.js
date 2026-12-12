@@ -3,8 +3,8 @@ import jwt from 'jsonwebtoken';
 import { getJwtSecret } from '../config/jwt.js';
 import HttpError from '../errors/HttpError.js';
 import User from '../models/User.js';
+import { loginSchema, registrationSchema } from '../validation/authSchemas.js';
 
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const bcryptSaltRounds = 12;
 
 function normalizeEmail(email) {
@@ -29,23 +29,17 @@ function createAuthResponse(user) {
   };
 }
 
-function validateCredentials({ name, email, password }, includeName) {
-  if (includeName && (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80)) {
-    throw new HttpError(400, 'Name must be between 2 and 80 characters');
+function parseSchema(schema, input) {
+  const result = schema.safeParse(input);
+  if (!result.success) {
+    const firstIssue = result.error.issues[0];
+    throw new HttpError(400, firstIssue.message, result.error.issues.map(({ path, message }) => ({ path, message })), 'VALIDATION_ERROR');
   }
-
-  if (!emailPattern.test(normalizeEmail(email))) {
-    throw new HttpError(400, 'A valid email address is required');
-  }
-
-  if (typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
-    throw new HttpError(400, 'Password must be between 8 and 72 bytes');
-  }
+  return result.data;
 }
 
 export async function registerUser(input = {}) {
-  const { name, email, password } = input;
-  validateCredentials({ name, email, password }, true);
+  const { name, email, password } = parseSchema(registrationSchema, input);
 
   const passwordHash = await bcrypt.hash(password, bcryptSaltRounds);
 
@@ -71,13 +65,11 @@ export async function registerUser(input = {}) {
 }
 
 export async function loginUser(input = {}) {
-  const { email, password } = input;
-  validateCredentials({ email, password }, false);
+  const { email, password } = parseSchema(loginSchema, input);
 
   const user = await User.findOne({ email: normalizeEmail(email) }).select('+passwordHash');
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     throw new HttpError(401, 'Invalid email or password');
   }
-
   return createAuthResponse(user);
 }

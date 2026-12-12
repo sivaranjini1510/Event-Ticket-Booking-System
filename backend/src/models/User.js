@@ -7,7 +7,7 @@ const userSchema = new mongoose.Schema(
       required: true,
       trim: true,
       minlength: 2,
-      maxlength: 80,
+      maxlength: 50,
     },
     email: {
       type: String,
@@ -24,11 +24,11 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['user', 'admin'],
-      default: 'user',
+      enum: ['USER', 'ADMIN'],
+      default: 'USER',
     },
   },
-  { timestamps: true },
+  { timestamps: true, collection: 'event_ticket_accounts' },
 );
 
 const User = mongoose.model('User', userSchema);

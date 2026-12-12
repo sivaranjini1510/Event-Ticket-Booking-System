@@ -14,7 +14,7 @@ export function authenticate(request, _response, next) {
       !claims
       || typeof claims !== 'object'
       || typeof claims.sub !== 'string'
-      || !['user', 'admin'].includes(claims.role)
+      || !['USER', 'ADMIN'].includes(claims.role)
     ) {
       return next(new HttpError(401, 'Invalid or expired token'));
     }
@@ -31,8 +31,16 @@ export function authenticate(request, _response, next) {
 }
 
 export function requireAdmin(request, _response, next) {
-  if (request.auth?.role !== 'admin') {
+  if (request.auth?.role !== 'ADMIN') {
     return next(new HttpError(403, 'Admin access required'));
+  }
+
+  return next();
+}
+
+export function requireUser(request, _response, next) {
+  if (request.auth?.role !== 'USER') {
+    return next(new HttpError(403, 'User access required'));
   }
 
   return next();
