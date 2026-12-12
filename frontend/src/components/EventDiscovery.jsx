@@ -13,6 +13,18 @@ const initialCriteria = {
   order: 'asc',
 };
 
+const categoryImages = {
+  CONCERT_MUSIC_FESTIVAL: 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&fit=crop&w=1000&q=80',
+  COMEDY_STAGE_SHOW: 'https://images.unsplash.com/photo-1503095396549-807759245b35?auto=format&fit=crop&w=1000&q=80',
+  NIGHTLIFE_CELEBRATION: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?auto=format&fit=crop&w=1000&q=80',
+  CULTURAL_FESTIVAL: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1000&q=80',
+  SPORTS: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1000&q=80',
+  EXPERIENCE_ATTRACTION: 'https://images.unsplash.com/photo-1530789253388-582c481c54b0?auto=format&fit=crop&w=1000&q=80',
+  WORKSHOP_CLASS: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1000&q=80',
+  CONFERENCE_SUMMIT: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1000&q=80',
+  ONLINE_HYBRID: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1000&q=80',
+};
+
 function formatEventDate(value) {
   return new Intl.DateTimeFormat(undefined, {
     weekday: 'short',
@@ -24,8 +36,25 @@ function formatEventDate(value) {
   }).format(new Date(value));
 }
 
+function formatCategory(value = 'Event') {
+  const labels = {
+    CONCERT_MUSIC_FESTIVAL: 'Concerts & Music Festivals',
+    COMEDY_STAGE_SHOW: 'Comedy & Stage Shows',
+    NIGHTLIFE_CELEBRATION: 'Nightlife & Celebration',
+    CULTURAL_FESTIVAL: 'Cultural Festivals',
+    SPORTS: 'Sports',
+    EXPERIENCE_ATTRACTION: 'Experiences & Attractions',
+    WORKSHOP_CLASS: 'Workshops & Classes',
+    CONFERENCE_SUMMIT: 'Conferences & Summits',
+    ONLINE_HYBRID: 'Online & Hybrid',
+  };
+  if (labels[value]) return labels[value];
+  return value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
   const [tickets, setTickets] = useState('1');
+  const [brokenImageUrls, setBrokenImageUrls] = useState([]);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [checkout, setCheckout] = useState({
@@ -44,6 +73,8 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
   const isWorkshop = event.category === 'WORKSHOP_CLASS';
   const isConference = event.category === 'CONFERENCE_SUMMIT';
   const isOnline = event.category === 'ONLINE_HYBRID';
+  const imageCandidates = [event.imageUrl, categoryImages[event.category]].filter(Boolean);
+  const imageUrl = imageCandidates.find((candidate) => !brokenImageUrls.includes(candidate));
 
   function submitBooking(formEvent) {
     formEvent.preventDefault();
@@ -68,23 +99,26 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
 
   return (
     <article className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl hover:shadow-indigo-950/5">
-      {event.imageUrl ? (
+      {imageUrl ? (
         <img
           alt=""
           className="h-44 w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-          src={event.imageUrl}
+          onError={() => setBrokenImageUrls((current) => [...current, imageUrl])}
+          src={imageUrl}
         />
       ) : (
-        <div className="grid h-44 place-items-center bg-gradient-to-br from-indigo-100 via-violet-50 to-rose-100">
-          <span className="grid h-16 w-16 place-items-center rounded-2xl bg-white/80 text-2xl font-black text-indigo-600 shadow-sm">
-            {event.category?.[0]?.toUpperCase() ?? 'E'}
+        <div className="relative grid h-44 place-items-center overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-900 to-violet-800">
+          <div className="absolute -right-10 -top-20 h-52 w-52 rounded-full bg-fuchsia-400/20 blur-2xl" />
+          <div className="absolute -bottom-24 -left-8 h-48 w-48 rounded-full bg-indigo-300/20 blur-2xl" />
+          <span className="relative grid h-16 w-16 place-items-center rounded-2xl border border-white/20 bg-white/10 text-2xl font-black text-white shadow-lg backdrop-blur">
+            {formatCategory(event.category).slice(0, 1)}
           </span>
         </div>
       )}
       <div className="p-6">
         <div className="flex items-start justify-between gap-4">
           <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold uppercase tracking-wide text-indigo-700">
-            {event.category}
+            {formatCategory(event.category)}
           </span>
           <span className="text-xs font-medium text-slate-400">{event.eventCode}</span>
         </div>
@@ -108,26 +142,42 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
           </p>
         </div>
         {canBook ? (
-          <form className="mt-5 flex items-end gap-3" onSubmit={submitBooking}>
-          <label className="flex-1 text-sm font-semibold text-slate-700" htmlFor={`tickets-${event._id}`}>
+          <form className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-3" onSubmit={submitBooking}>
+          <div className="min-w-0 text-sm font-semibold text-slate-700">
             Tickets
-            <input
-              className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 font-normal outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
-              id={`tickets-${event._id}`}
-              max={maxTickets}
-              min="1"
-              onChange={(inputEvent) => setTickets(inputEvent.target.value)}
-              required
-              type="number"
-              value={tickets}
-            />
-            <span className="sr-only"> for {event.name}</span>
-          </label>
-          <p className="text-right text-sm font-semibold text-slate-700" aria-live="polite">
+            <span className="mt-1.5 flex h-11 w-fit items-center rounded-xl border border-slate-200 bg-white p-1 shadow-sm transition focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-100">
+              <button
+                aria-label={`Remove one ticket for ${event.name}`}
+                className="grid h-9 w-9 place-items-center rounded-lg text-lg font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:text-slate-300"
+                disabled={Number(tickets) <= 1}
+                onClick={() => setTickets((count) => String(Math.max(1, Number(count) - 1)))}
+                type="button"
+              >−</button>
+              <input
+                aria-label={`Tickets for ${event.name}`}
+                className="w-10 border-0 bg-transparent p-0 text-center font-semibold text-slate-900 outline-none focus:ring-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                id={`tickets-${event._id}`}
+                max={maxTickets}
+                min="1"
+                onChange={(inputEvent) => setTickets(inputEvent.target.value)}
+                required
+                type="number"
+                value={tickets}
+              />
+              <button
+                aria-label={`Add one ticket for ${event.name}`}
+                className="grid h-9 w-9 place-items-center rounded-lg text-lg font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:text-slate-300"
+                disabled={Number(tickets) >= maxTickets}
+                onClick={() => setTickets((count) => String(Math.min(maxTickets, Number(count) + 1)))}
+                type="button"
+              >+</button>
+            </span>
+          </div>
+          <p className="col-span-2 mt-1 border-t border-slate-100 pt-3 text-right text-sm font-semibold tabular-nums text-slate-700" aria-live="polite">
             Total: ₹{totalPrice.toFixed(2)}
           </p>
           <button
-            className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white shadow-sm shadow-indigo-200 transition hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
             disabled={event.seatsAvailable < 1 || hasStarted || isBooking || Number(tickets) > maxTickets}
             type="submit"
           >
@@ -267,7 +317,7 @@ export default function EventDiscovery({
   }
 
   return (
-    <section aria-labelledby={`${sectionId ?? 'events'}-heading`} className="mt-14" id={sectionId}>
+    <section aria-labelledby={`${sectionId ?? 'events'}-heading`} className="mt-14 scroll-mt-24" id={sectionId}>
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.18em] text-indigo-600">Make a plan</p>

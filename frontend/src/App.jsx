@@ -8,6 +8,7 @@ import {
   CalendarDays,
   LayoutDashboard,
   LogOut,
+  Search,
   Settings,
   Ticket,
   UserRound,
@@ -31,9 +32,6 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [events, setEvents] = useState([]);
-  const [bookEvents, setBookEvents] = useState([]);
-  const [bookEventsLoading, setBookEventsLoading] = useState(false);
-  const [bookEventsError, setBookEventsError] = useState('');
   const [eventPagination, setEventPagination] = useState({ page: 1, pages: 1, total: 0 });
   const [eventError, setEventError] = useState('');
   const [eventsLoading, setEventsLoading] = useState(false);
@@ -52,6 +50,7 @@ export default function App() {
   const handleExpiredSession = useCallback(() => {
     window.localStorage.removeItem(sessionStorageKey);
     setSession(null);
+    setActiveSection('dashboard');
     setAuthError('Your session has expired. Please sign in again.');
   }, []);
 
@@ -99,35 +98,6 @@ export default function App() {
 
     return () => controller.abort();
   }, [session, appliedFilters, dataRevision, handleExpiredSession]);
-
-  useEffect(() => {
-    if (!session?.token || session.user.role !== 'USER') {
-      setBookEvents([]);
-      setBookEventsLoading(false);
-      setBookEventsError('');
-      return undefined;
-    }
-
-    const controller = new AbortController();
-    setBookEventsLoading(true);
-    setBookEventsError('');
-    apiRequest('/api/events', { token: session.token, signal: controller.signal })
-      .then((result) => {
-        const resultEvents = Array.isArray(result) ? result : result?.events;
-        if (!Array.isArray(resultEvents)) throw new Error('The server returned an invalid event list');
-        setBookEvents(resultEvents);
-      })
-      .catch((error) => {
-        if (error.name === 'AbortError') return;
-        if (error.status === 401) handleExpiredSession();
-        else setBookEventsError(error.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setBookEventsLoading(false);
-      });
-
-    return () => controller.abort();
-  }, [session, dataRevision, handleExpiredSession]);
 
   useEffect(() => {
     if (!session?.token || session.user.role !== 'USER') {
@@ -195,6 +165,7 @@ export default function App() {
       const nextSession = { token: result.token, user: result.user };
       window.localStorage.setItem(sessionStorageKey, JSON.stringify(nextSession));
       setSession(nextSession);
+      setActiveSection('dashboard');
       setAppliedFilters({});
       setBookingNotice('');
       setBookingActionError('');
@@ -269,6 +240,7 @@ export default function App() {
   function signOut() {
     window.localStorage.removeItem(sessionStorageKey);
     setSession(null);
+    setActiveSection('dashboard');
     setAuthError('');
     setEventError('');
     setBookingActionError('');
@@ -279,25 +251,29 @@ export default function App() {
 
   function navigateTo(sectionId) {
     setActiveSection(sectionId);
-    const target = document.getElementById(sectionId);
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
   }
 
   return (
     <div className="min-h-screen bg-[#f7f7fb] text-slate-900">
-      <header className="border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-          <a className="flex items-center gap-3" href="/" aria-label="Gather home">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-lg font-black text-white">G</span>
-            <span className="text-xl font-extrabold tracking-tight">Gather<span className="text-indigo-600">ly</span></span>
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 shadow-sm shadow-slate-900/[0.02] backdrop-blur">
+        <div className="mx-auto flex min-h-16 max-w-[92rem] items-center justify-between gap-4 px-3 py-3 sm:px-6 lg:px-8">
+          <a className="flex shrink-0 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-100" href="/" aria-label="Gather home">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-lg font-black text-white shadow-sm shadow-indigo-200">G</span>
+            <span className="text-lg font-extrabold tracking-tight sm:text-xl">Gather<span className="text-indigo-600">ly</span></span>
           </a>
           {session ? (
-            <div className="flex items-center gap-3">
-              <span className="hidden text-sm font-medium text-slate-600 sm:inline">
-                {session.user.name}
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-indigo-50 text-sm font-bold text-indigo-700" aria-hidden="true">
+                {session.user.name?.trim()?.[0]?.toUpperCase() ?? 'U'}
               </span>
+              <div className="hidden min-w-0 sm:block">
+                <p className="max-w-40 truncate text-sm font-semibold text-slate-800">{session.user.name}</p>
+                <p className="text-xs font-medium capitalize text-slate-500">{session.user.role.toLowerCase()}</p>
+              </div>
               <button
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-indigo-200 hover:text-indigo-700"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-100 sm:px-4"
                 onClick={signOut}
                 type="button"
               >
@@ -311,11 +287,11 @@ export default function App() {
           )}
         </div>
         {session && (
-          <nav aria-label="Mobile dashboard navigation" className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-5 pb-3 lg:hidden">
+          <nav aria-label="Mobile dashboard navigation" className="mx-auto flex max-w-[92rem] gap-2 overflow-x-auto px-3 pb-3 sm:px-6 xl:hidden">
             {[
               ['dashboard', 'Dashboard'],
               ...(session.user.role === 'USER'
-                ? [['search', 'Search Events'], ['book', 'Book Events']]
+                ? [['search', 'Search Events']]
                 : [['upcoming', 'Upcoming Events']]),
               ...(session.user.role === 'USER'
                 ? [['bookings', 'My Bookings']]
@@ -324,8 +300,9 @@ export default function App() {
             ].map(([id, label]) => (
               <button
                 key={id}
-                className={`whitespace-nowrap rounded-full px-3 py-2 text-xs font-bold ${
-                  activeSection === id ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
+                aria-current={activeSection === id ? 'page' : undefined}
+                className={`whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-100 ${
+                  activeSection === id ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-200' : 'bg-slate-50 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'
                 }`}
                 onClick={() => navigateTo(id)}
                 type="button"
@@ -338,20 +315,20 @@ export default function App() {
       </header>
 
       {session ? (
-        <div className="mx-auto flex max-w-[92rem] gap-6 px-3 pb-16 pt-5 sm:px-6 lg:px-8">
-          <aside className="sticky top-5 hidden h-[calc(100vh-2.5rem)] w-64 shrink-0 flex-col rounded-3xl border border-slate-200 bg-white p-4 shadow-sm lg:flex">
-            <nav aria-label="Dashboard navigation" className="mt-4 space-y-1">
+        <div className="mx-auto grid w-full max-w-[92rem] grid-cols-1 items-start gap-6 px-3 pb-16 pt-6 sm:px-6 lg:px-8 xl:grid-cols-[16rem_minmax(0,1fr)]">
+          <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-64 flex-col rounded-3xl border border-slate-200 bg-white p-4 shadow-sm xl:flex">
+            <nav aria-label="Dashboard navigation" className="space-y-1">
               {[
                 ['dashboard', 'Dashboard', LayoutDashboard],
                 ...(session.user.role === 'USER'
-                  ? [['search', 'Search Events', CalendarDays], ['book', 'Book Events', Ticket], ['bookings', 'My Bookings', Ticket]]
+                  ? [['search', 'Search Events', Search], ['bookings', 'My Bookings', Ticket]]
                   : [['upcoming', 'Upcoming Events', CalendarDays], ['manage', 'Create Events', Settings]]),
                 ['profile', 'Profile', UserRound],
               ].map(([id, label, Icon]) => (
                 <button
                   key={id}
                   aria-current={activeSection === id ? 'page' : undefined}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition ${
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-100 ${
                     activeSection === id
                       ? 'bg-indigo-50 text-indigo-700'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
@@ -375,8 +352,8 @@ export default function App() {
             </button>
           </aside>
 
-          <main className="min-w-0 flex-1 px-2 sm:px-4 lg:px-0">
-          <section id="dashboard" className="relative overflow-hidden rounded-[2rem] bg-slate-950 px-7 py-12 text-white shadow-2xl shadow-indigo-950/10 sm:px-12 sm:py-16">
+          <main className="min-w-0 flex-1">
+          <section id="dashboard" hidden={activeSection !== 'dashboard'} className="relative flex min-h-[300px] items-center overflow-hidden rounded-[2rem] bg-slate-950 px-6 py-10 text-white shadow-2xl shadow-indigo-950/10 sm:min-h-[360px] sm:px-10 sm:py-14 lg:px-12">
             <div className="pointer-events-none absolute -right-20 -top-32 h-96 w-96 rounded-full bg-indigo-500/30 blur-3xl" />
             <div className="pointer-events-none absolute bottom-[-8rem] right-1/3 h-72 w-72 rounded-full bg-rose-500/20 blur-3xl" />
             <div className="relative max-w-3xl">
@@ -391,23 +368,25 @@ export default function App() {
           </section>
 
           {session.user.role === 'ADMIN' && (
-            <div id="manage" className="scroll-mt-6">
+            <div hidden={!['manage', 'upcoming'].includes(activeSection)}>
               <AdminEventPanel
                 onMutation={() => setDataRevision((revision) => revision + 1)}
                 onUnauthorized={handleExpiredSession}
                 refreshKey={dataRevision}
                 token={session.token}
+                view={activeSection === 'upcoming' ? 'upcoming' : 'manage'}
               />
             </div>
           )}
 
           {session.user.role === 'USER' && (
             <>
-              <EventDiscovery
-                bookingEventId={null}
-                bookingError=""
-                bookingNotice=""
-                bookingConfirmation={null}
+              <div hidden={activeSection !== 'search'}>
+                <EventDiscovery
+                bookingEventId={bookingEventId}
+                bookingError={bookingActionError}
+                bookingNotice={bookingNotice}
+                bookingConfirmation={bookingConfirmation}
                 error={eventError}
                 events={events}
                 isLoading={eventsLoading}
@@ -415,30 +394,16 @@ export default function App() {
                 onSearch={setAppliedFilters}
                 pagination={eventPagination}
                 onPageChange={(page) => setAppliedFilters((filters) => ({ ...filters, page }))}
-                canBook={false}
+                canBook
                 heading="Search Events"
                 sectionId="search"
-              />
-              <EventDiscovery
-                bookingEventId={bookingEventId}
-                bookingError={bookingActionError}
-                bookingNotice={bookingNotice}
-                bookingConfirmation={bookingConfirmation}
-                error={bookEventsError}
-                events={bookEvents}
-                isLoading={bookEventsLoading}
-                onBook={handleBook}
-                onSearch={() => {}}
-                canBook
-                heading="Book Events"
-                sectionId="book"
-                showFilters={false}
                 attendee={session.user}
-              />
+                />
+              </div>
             </>
           )}
           {session.user.role === 'USER' && (
-            <div id="bookings" className="scroll-mt-6">
+            <div hidden={activeSection !== 'bookings'}>
               <MyBookings
                 bookings={bookings}
                 error={bookingsError}
@@ -448,7 +413,7 @@ export default function App() {
               />
             </div>
           )}
-          <section id="profile" className="mt-16 scroll-mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          <section id="profile" hidden={activeSection !== 'profile'} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <p className="text-sm font-bold uppercase tracking-[0.18em] text-indigo-600">Account</p>
             <h2 className="mt-2 text-2xl font-bold">Profile</h2>
             <dl className="mt-5 grid gap-4 sm:grid-cols-3">

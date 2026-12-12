@@ -142,6 +142,7 @@ describe('AdminEventPanel', () => {
         onMutation={vi.fn()}
         onUnauthorized={vi.fn()}
         token="admin-token"
+        view="upcoming"
       />,
     );
 

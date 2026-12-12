@@ -43,7 +43,7 @@ export default function MyBookings({ bookings, isLoading, error, isCancelling, o
     return activeTab === (hasFutureDate ? 'upcoming' : 'past');
   });
   return (
-    <section aria-labelledby="bookings-heading" className="mt-16">
+    <section aria-labelledby="bookings-heading" className="mt-16 scroll-mt-24">
       <div>
         <p className="text-sm font-bold uppercase tracking-[0.18em] text-indigo-600">Your tickets</p>
         <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900" id="bookings-heading">

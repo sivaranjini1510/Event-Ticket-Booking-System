@@ -42,7 +42,7 @@ function eventPayload(draft, category, updating = false) {
   };
 }
 
-export default function AdminEventPanel({ token, onMutation, onUnauthorized, refreshKey = 0 }) {
+export default function AdminEventPanel({ token, onMutation, onUnauthorized, refreshKey = 0, view = 'manage' }) {
   const [draft, setDraft] = useState(emptyDraft);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -177,14 +177,16 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized, ref
       <div>
         <p className="text-sm font-bold uppercase tracking-[0.18em] text-indigo-600">Admin tools</p>
         <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900" id="admin-events-heading">
-          Create events
+          {view === 'upcoming' ? 'Upcoming events' : 'Create events'}
         </h2>
         <p className="mt-2 text-sm text-slate-500">
-          Create and manage events and ticket inventory. Ticket booking is reserved for attendees.
+          {view === 'upcoming'
+            ? 'Upcoming events you created. Edit an event to update its details.'
+            : 'Create an event and manage its ticket inventory. Ticket booking is reserved for attendees.'}
         </p>
       </div>
 
-      {dashboardStats && (
+      {view === 'manage' && dashboardStats && (
         <dl aria-label="Admin dashboard statistics" className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
             ['Total events', dashboardStats.totalEvents],
@@ -211,7 +213,7 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized, ref
         </p>
       )}
 
-      <form className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" onSubmit={createEvent}>
+      {view === 'manage' && <form className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" onSubmit={createEvent}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-sm font-semibold text-slate-700" htmlFor="create-event-code">
             Event code
@@ -416,8 +418,8 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized, ref
             Stop editing
           </button>
         )}
-      </form>
-      <div className="mt-8 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+      </form>}
+      {view === 'upcoming' && <div className="mt-8 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full min-w-[800px] text-left text-sm">
           <caption className="px-5 py-4 text-left text-lg font-bold" id="upcoming">Your upcoming events</caption>
           <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
@@ -451,7 +453,7 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized, ref
             {events.length === 0 && <tr><td className="px-5 py-8 text-center text-slate-500" colSpan={5}>No events are available to manage.</td></tr>}
           </tbody>
         </table>
-      </div>
+      </div>}
     </section>
   );
 }
