@@ -10,8 +10,8 @@ import { connectDatabase } from './database.js';
 const jwtSecret = 'test-secret-with-more-than-thirty-two-characters';
 const validRegistration = {
   name: 'Taylor Guest',
-  email: 'Taylor@example.com',
-  password: 'secure-password-123',
+  email: 'Taylor@gmail.com',
+  password: 'Secure@password123',
 };
 
 let mongoServer;
@@ -24,7 +24,52 @@ beforeAll(async () => {
 }, 120_000);
 
 afterEach(async () => {
-  await mongoose.connection.db.collection('users').deleteMany({});
+  await mongoose.connection.db.collection('event_ticket_accounts').deleteMany({});
+});
+
+it('rejects non-Gmail email addresses', async () => {
+  const response = await request(app)
+    .post('/api/auth/register')
+    .send({ ...validRegistration, email: 'taylor@example.org' });
+
+  expect(response.status).toBe(400);
+  expect(response.body.message).toMatch(/gmail\.com/i);
+  expect(await mongoose.connection.db.collection('event_ticket_accounts').countDocuments()).toBe(0);
+});
+
+it('requires a special character in the password', async () => {
+  const response = await request(app)
+    .post('/api/auth/register')
+    .send({ ...validRegistration, password: 'Securepassword123' });
+
+  expect(response.status).toBe(400);
+  expect(response.body.message).toMatch(/special character/i);
+  expect(await mongoose.connection.db.collection('event_ticket_accounts').countDocuments()).toBe(0);
+});
+
+describe('registration password policy', () => {
+  it.each([
+    ['missing uppercase', 'secure@password123'],
+    ['missing lowercase', 'SECURE@PASSWORD123'],
+    ['missing digit', 'Secure@password'],
+    ['contains whitespace', 'Secure@pass word1'],
+    ['longer than 64 characters', `Secure@1${'a'.repeat(64)}`],
+  ])('rejects a password that is %s', async (_reason, password) => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ ...validRegistration, password });
+
+    expect(response.status).toBe(400);
+    expect(await mongoose.connection.db.collection('event_ticket_accounts').countDocuments()).toBe(0);
+  });
+});
+
+it('rejects names longer than 50 characters', async () => {
+  const response = await request(app)
+    .post('/api/auth/register')
+    .send({ ...validRegistration, name: 'A'.repeat(51) });
+
+  expect(response.status).toBe(400);
 });
 
 afterAll(async () => {
@@ -41,8 +86,8 @@ describe('POST /api/auth/register', () => {
     expect(response.status).toBe(201);
     expect(response.body.user).toMatchObject({
       name: 'Taylor Guest',
-      email: 'taylor@example.com',
-      role: 'user',
+      email: 'taylor@gmail.com',
+      role: 'USER',
     });
     expect(response.body.user.id).toBeTruthy();
     expect(response.body.user.password).toBeUndefined();
@@ -50,11 +95,11 @@ describe('POST /api/auth/register', () => {
 
     const claims = jwt.verify(response.body.token, jwtSecret);
     expect(claims.sub).toBe(response.body.user.id);
-    expect(claims.role).toBe('user');
+    expect(claims.role).toBe('USER');
 
     const storedUser = await mongoose.connection.db
-      .collection('users')
-      .findOne({ email: 'taylor@example.com' });
+      .collection('event_ticket_accounts')
+      .findOne({ email: 'taylor@gmail.com' });
     expect(storedUser.passwordHash).not.toBe(validRegistration.password);
     expect(await bcrypt.compare(validRegistration.password, storedUser.passwordHash)).toBe(true);
   });
@@ -66,7 +111,7 @@ describe('POST /api/auth/register', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.message).toBeTruthy();
-    expect(await mongoose.connection.db.collection('users').countDocuments()).toBe(0);
+    expect(await mongoose.connection.db.collection('event_ticket_accounts').countDocuments()).toBe(0);
   });
 
   it('rejects duplicate email addresses regardless of letter case', async () => {
@@ -74,11 +119,11 @@ describe('POST /api/auth/register', () => {
 
     const response = await request(app)
       .post('/api/auth/register')
-      .send({ ...validRegistration, email: 'TAYLOR@example.com' });
+      .send({ ...validRegistration, email: 'TAYLOR@GMAIL.COM' });
 
     expect(response.status).toBe(409);
     expect(response.body.message).toMatch(/email/i);
-    expect(await mongoose.connection.db.collection('users').countDocuments()).toBe(1);
+    expect(await mongoose.connection.db.collection('event_ticket_accounts').countDocuments()).toBe(1);
   });
 });
 
@@ -88,10 +133,10 @@ describe('POST /api/auth/login', () => {
 
     const response = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'TAYLOR@example.com', password: validRegistration.password });
+      .send({ email: 'TAYLOR@GMAIL.COM', password: validRegistration.password });
 
     expect(response.status).toBe(200);
-    expect(response.body.user.email).toBe('taylor@example.com');
+    expect(response.body.user.email).toBe('taylor@gmail.com');
     expect(response.body.token).toBeTruthy();
   });
 
@@ -105,4 +150,5 @@ describe('POST /api/auth/login', () => {
     expect(response.status).toBe(401);
     expect(response.body.message).toBe('Invalid email or password');
   });
+
 });
