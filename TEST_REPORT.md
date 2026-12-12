@@ -7,7 +7,7 @@
 
 | Check | Result |
 | --- | --- |
-| `npm test` | Passed: backend and frontend suites (52 backend tests, 12 frontend tests) |
+| `npm test` | Passed: backend and frontend suites (58 backend tests, 13 frontend tests) |
 | `npm run build --workspace frontend` | Passed |
 | `npm audit` | Passed: 0 vulnerabilities |
 | `git diff --check` | Passed after documentation cleanup |

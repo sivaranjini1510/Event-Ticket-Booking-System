@@ -25,6 +25,14 @@ screenshots/       UI evidence
 
 The current backend flow is `routes → services → Mongoose models`. MongoDB transactions protect ticket decrements, booking creation, and cancellation seat returns; this requires a replica set.
 
+```mermaid
+flowchart LR
+  Browser[React and Tailwind UI] -->|JSON and bearer JWT| API[Express routes and middleware]
+  API --> Services[Auth, event, booking, admin services]
+  Services --> Models[Mongoose models]
+  Models --> Mongo[(MongoDB replica set)]
+```
+
 ## Local setup
 
 Requirements: Node.js 20.19+, npm, and MongoDB configured as a replica set (Atlas works).
@@ -36,6 +44,14 @@ Requirements: Node.js 20.19+, npm, and MongoDB configured as a replica set (Atla
 5. Run automated tests with `npm test`; build the frontend with `npm run build --workspace frontend`.
 
 The admin seed requires a Gmail address and a password with 8–64 characters, uppercase and lowercase letters, a digit, a special character, and no whitespace. Public registration always assigns `USER`; only the seed command assigns `ADMIN`. Never commit `.env` or real credentials. The API health check is `GET http://localhost:5000/api/health`.
+
+| Environment variable | Purpose |
+| --- | --- |
+| `MONGODB_URI` | Replica-set MongoDB connection string |
+| `JWT_SECRET` | Private signing secret (at least 32 characters) |
+| `CLIENT_ORIGIN` | Allowed frontend origin |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Credentials for `npm run seed:admin` |
+| `PORT` | Optional API port (defaults to 5000) |
 
 ## Roles and business rules
 
@@ -68,6 +84,17 @@ All routes return JSON. Errors include `{ "error": { "code", "message", "details
 | `POST /api/events/:id/book` | `USER` | Book with `{ "tickets": 2 }` |
 | `GET /api/bookings/me` | `USER` | List the caller's bookings, newest first |
 | `POST /api/bookings/:id/cancel` | Booking owner | Cancel a confirmed booking before the event starts |
+| `GET /api/admin/stats` | `ADMIN` | Event, ticket-sales, and revenue summary |
+
+Typical success responses:
+
+```json
+{"token":"<jwt>","user":{"id":"<id>","name":"Asha Rao","email":"asha@gmail.com","role":"USER"}}
+```
+
+```json
+{"bookingReference":"BK-ABC123","tickets":2,"unitPrice":750,"totalPrice":1500,"status":"confirmed"}
+```
 
 Example booking request:
 
