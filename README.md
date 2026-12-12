@@ -1,64 +1,92 @@
 # Event Ticket Booking System
 
-A full-stack event ticket booking application built with React, Tailwind CSS, Node.js, Express, and MongoDB.
+A React and Express event discovery and booking app backed by MongoDB. It supports role-restricted event management, category-specific event data, atomic ticket bookings, cancellations, and a category-driven admin create form.
 
-## Project structure
+## Stack and layout
 
-- `backend/` — Express API and backend tests.
-- `frontend/` — React single-page application, styled with Tailwind CSS.
+- Backend: Node.js, Express, Mongoose, MongoDB, JWT, bcryptjs, Zod, Helmet, CORS, and `express-rate-limit`.
+- Backend integration tests: Vitest, Supertest, and temporary MongoDB replica sets.
+- Frontend: React, Vite, Tailwind CSS, Fetch API, and Vitest with React Testing Library.
+
+```text
+backend/src/
+  routes/          Express API endpoints
+  services/        Authentication, events, admin, and booking rules
+  models/          Mongoose User, Event, and Booking schemas
+  middleware/      Authentication, role checks, and JSON errors
+  events/          Category taxonomy and dynamic-form schema
+  scripts/         Admin and sample-event seed commands
+frontend/src/
+  components/      Authentication, discovery, admin form, booking history
+  App.jsx          Session, navigation, and API orchestration
+prompts/           Unedited assessment prompt and AI chat exports
+screenshots/       UI evidence
+```
+
+The current backend flow is `routes → services → Mongoose models`. MongoDB transactions protect ticket decrements, booking creation, and cancellation seat returns; this requires a replica set.
 
 ## Local setup
 
-Requirements: Node.js 20.19 or newer, npm, and a MongoDB replica set (MongoDB Atlas is supported). Booking and cancellation use multi-document transactions to keep ticket counts and booking records consistent.
+Requirements: Node.js 20.19+, npm, and MongoDB configured as a replica set (Atlas works).
 
-1. Install dependencies from the repository root:
+1. Install from the repository root: `npm install`.
+2. Copy `.env.example` to `.env`. Set `MONGODB_URI` to a dedicated application database and replace `JWT_SECRET` with a private random secret of at least 32 characters. Configure `ADMIN_EMAIL` and `ADMIN_PASSWORD` for the seed command.
+3. Start the API with `npm run dev:backend` and the frontend with `npm run dev:frontend`.
+4. Create the administrator with `npm run seed:admin`; add the 23 Indian sample events with `npm run seed:events`.
+5. Run automated tests with `npm test`; build the frontend with `npm run build --workspace frontend`.
 
-   ```sh
-   npm install
-   ```
+The admin seed requires a Gmail address and a password with 8–64 characters, uppercase and lowercase letters, a digit, a special character, and no whitespace. Public registration always assigns `USER`; only the seed command assigns `ADMIN`. Never commit `.env` or real credentials. The API health check is `GET http://localhost:5000/api/health`.
 
-2. Copy `.env.example` to `.env`, then set `MONGODB_URI` to your MongoDB connection string and replace `JWT_SECRET` with a private random value of at least 32 characters.
+## Roles and business rules
 
-3. Start the API in one terminal:
+- `USER` can browse/search events, book tickets, view their bookings, and cancel eligible bookings. They cannot manage events.
+- `ADMIN` can create, update, delete, and add seats to events. They cannot book or view customer bookings.
+- Event categories use the nine identifiers and schemas returned by `GET /api/events/categories`.
+- Events with booking history cannot be deleted; the API returns `409`.
+- Ticket quantities must be positive integers, fit available seats and the event's per-booking limit, and target an event that has not started.
+- Booking totals preserve the ticket price at purchase time. Booking references are unique. Cancellation is owner-only, allowed before event start, and returns seats once.
+- Online meeting links are removed from event responses. A confirmed booking returns the link to its owner.
+- Registration is Gmail-only by design; email addresses are normalized to lowercase.
 
-   ```sh
-   npm run dev:backend
-   ```
+## API overview
 
-4. Start the frontend in another terminal:
+All routes return JSON. Errors include `{ "error": { "code", "message", "details" } }` (a top-level `message` remains for older clients).
 
-   ```sh
-   npm run dev:frontend
-   ```
+| Method and path | Access | Purpose |
+| --- | --- | --- |
+| `POST /api/auth/register` | Public | Register a `USER` with `{ "name", "email", "password" }` |
+| `POST /api/auth/login` | Public | Return `{ "token", "user" }` |
+| `GET /api/auth/me` | Authenticated | Return the current user |
+| `GET /api/events/categories` | Authenticated | Return category groups and field schemas |
+| `GET /api/events` | Authenticated | Upcoming events with page, limit, and sort parameters |
+| `GET /api/events/search` | Authenticated | Search by `q`, category, city, dates, price, and availability |
+| `GET /api/events/:id` | Authenticated | Event details without private meeting link |
+| `POST /api/events` | `ADMIN` | Create an event |
+| `PUT /api/events/:id` | `ADMIN` | Update an event while preserving booked capacity |
+| `DELETE /api/events/:id` | `ADMIN` | Delete an event without booking history |
+| `POST /api/events/:id/add-seats` | `ADMIN` | Add seats with `{ "seats": 50 }` |
+| `POST /api/events/:id/book` | `USER` | Book with `{ "tickets": 2 }` |
+| `GET /api/bookings/me` | `USER` | List the caller's bookings, newest first |
+| `POST /api/bookings/:id/cancel` | Booking owner | Cancel a confirmed booking before the event starts |
 
-5. Run all tests:
+Example booking request:
 
-   ```sh
-   npm test
-   ```
+```http
+POST /api/events/665bbd69a26a1c279721a1a4/book
+Authorization: Bearer <token>
+Content-Type: application/json
 
-The API health check is available at `http://localhost:5000/api/health`. Registration and login are available at `POST /api/auth/register` and `POST /api/auth/login`. Authenticated users can list upcoming events at `GET /api/events` and search at `GET /api/events/search` using `name`, `venue`, `category`, `startDate`, `endDate`, `minPrice`, and `maxPrice` query parameters. Book tickets with `POST /api/events/:id/book` and a JSON body such as `{"tickets":2}`, view your bookings with `GET /api/bookings/me`, and cancel with `POST /api/bookings/:id/cancel`. Booking totals use the ticket price at booking time and are rounded to two decimal places; cancellations preserve the booking record and restore seats transactionally.
+{"tickets":2}
+```
 
-To grant admin access, first register the account normally, then run `npm run promote-admin --workspace backend -- <registered-email>` from the repository root. The command changes only that existing account's role; log in again to receive a token with the new role. Admin accounts see the event-management dashboard, which can create, update, and delete events and add seats. These operations are also enforced by admin-only API routes. Events with booking history cannot be deleted.
+## Verification and evidence
 
-The frontend runs at the URL printed by Vite, normally `http://localhost:5173`.
+See [TEST_REPORT.md](TEST_REPORT.md) for the latest test/build results and current coverage-report limitation. UI captures are in [screenshots/](screenshots/): landing, admin dashboard, and booking history.
 
-## Submission evidence
+## Prompts
 
-- [Test report](TEST_REPORT.md)
-- [Landing/sign-in screenshot](screenshots/landing.png)
-- [Admin dashboard screenshot](screenshots/admin-dashboard.png)
-- [Booking history screenshot](screenshots/booking-history.png)
-
-The admin and booking-history screenshots use sample API responses for display only; no database records were created for those captures.
-
-## Configuration
-
-Never commit `.env` or real credentials. Automated backend tests use temporary MongoDB replica sets; the running application requires a configured replica-set MongoDB URI.
-
-If the backend reports `querySrv ECONNREFUSED` for an Atlas `mongodb+srv` URI, configure an approved DNS resolver in `DNS_SERVERS` as a comma-separated list (for example, `DNS_SERVERS=8.8.8.8`). This override is optional and is applied by the backend and admin utility; follow your network administrator's policy when choosing a resolver.
+Keep unedited AI chat exports in [prompts/](prompts/). Do not summarize or edit the exports before adding them.
 
 ## My AI Usage
 
-The Copilot SDK in VS Code helped me with project setup, tests, and troubleshooting. It was especially useful for three complex areas: secure login and admin access, booking and cancellation with correct seat counts, and connecting the React interface to the event APIs. I checked the suggestions by running the tests and trying the main features myself, and adjusted the code when needed. The application does not include an AI-powered feature; authentication, search, booking, and event management use normal application logic.
-
+Codex (OpenAI) assisted with the code audit, test-first changes, implementation, and documentation. I used it to trace the existing app against the assessment brief, add failing integration and component tests, and implement the missing validation, booking, event, and seeding behavior. I reviewed the changes by running the MongoDB-backed backend tests, React tests, and production frontend build. The application itself has no AI-powered user feature; its behavior is implemented with ordinary application code.
