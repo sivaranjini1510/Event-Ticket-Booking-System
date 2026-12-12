@@ -70,7 +70,7 @@ describe('App authentication and event discovery', () => {
     await user.type(screen.getByLabelText('Password'), 'Secure@password1');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByText('Community Jazz Night')).toBeTruthy();
+    expect(await screen.findAllByText('Community Jazz Night')).toBeTruthy();
     expect(localStorage.getItem('event-booking-session')).toContain('signed-token');
     expect(fetch).toHaveBeenNthCalledWith(
       1,
@@ -127,7 +127,7 @@ describe('App authentication and event discovery', () => {
     await user.type(screen.getByLabelText('Email address'), userProfile.email);
     await user.type(screen.getByLabelText('Password'), 'Secure@password1');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
-    expect(await screen.findByText('Community Jazz Night')).toBeTruthy();
+    expect(await screen.findAllByText('Community Jazz Night')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     await user.type(screen.getByLabelText('Email address'), 'invalid@example.org');
@@ -255,7 +255,7 @@ describe('App authentication and event discovery', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByRole('heading', { name: 'Create events' })).toBeTruthy();
-    expect(await screen.findByText('Community Jazz Night')).toBeTruthy();
+    expect(await screen.findAllByText('Community Jazz Night')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'My bookings' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Book tickets' })).toBeNull();
   });

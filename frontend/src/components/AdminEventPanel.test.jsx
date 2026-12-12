@@ -86,7 +86,6 @@ describe('AdminEventPanel', () => {
     });
     expect(new Date(requestBody.date).toISOString()).toBe(requestBody.date);
     expect(onMutation).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('button', { name: /Edit event|Delete event|Add seats/ })).toBeNull();
   });
 
   it('shows API errors instead of claiming an event was created', async () => {
@@ -129,5 +128,27 @@ describe('AdminEventPanel', () => {
     await user.selectOptions(screen.getByLabelText('Category'), 'ONLINE_HYBRID');
 
     expect(screen.getByLabelText('meetingLink *')).toBeTruthy();
+  });
+
+  it('adds seats to an existing event from the admin table', async () => {
+    const user = userEvent.setup();
+    const updatedEvent = { ...event, seatsAvailable: 50, totalSeats: 50 };
+    fetch.mockResolvedValueOnce(jsonResponse(categoryGroups)).mockResolvedValueOnce(jsonResponse(updatedEvent));
+
+    render(
+      <AdminEventPanel
+        events={[event]}
+        onMutation={vi.fn()}
+        onUnauthorized={vi.fn()}
+        token="admin-token"
+      />,
+    );
+
+    await user.type(await screen.findByLabelText(`Seats to add for ${event.name}`), '10');
+    await user.click(screen.getByRole('button', { name: `Add seats for ${event.name}` }));
+
+    expect(await screen.findByText('Seats added.')).toBeTruthy();
+    expect(fetch.mock.calls[1][0]).toBe(`/api/events/${event._id}/add-seats`);
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ seats: 10 });
   });
 });
