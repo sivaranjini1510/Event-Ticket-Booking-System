@@ -33,8 +33,8 @@ export default function AuthPanel({ onSubmit, isLoading, error, onModeChange }) 
   }
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-white p-7 text-slate-900 shadow-2xl shadow-indigo-950/20 sm:p-9">
-      <div className="mb-7">
+    <section className="rounded-3xl border border-slate-100 bg-white p-5 text-slate-900 shadow-[0_24px_70px_-30px_rgba(30,41,59,0.32)] sm:p-7">
+      <div className="mb-5">
         <p className="text-sm font-bold uppercase tracking-[0.18em] text-indigo-600">Your next night out</p>
         <h2 className="mt-2 text-2xl font-bold tracking-tight">
           {isRegistering ? 'Create your account' : 'Welcome back'}
@@ -44,7 +44,7 @@ export default function AuthPanel({ onSubmit, isLoading, error, onModeChange }) 
         </p>
       </div>
 
-      <div className="mb-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Account options">
+      <div className="mb-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Account options">
         <button
           aria-selected={!isRegistering}
           className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${!isRegistering ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
@@ -65,7 +65,7 @@ export default function AuthPanel({ onSubmit, isLoading, error, onModeChange }) 
         </button>
       </div>
 
-      <form className="space-y-4" onSubmit={handleSubmit}>
+      <form className="space-y-3" onSubmit={handleSubmit}>
         {isRegistering && (
           <div>
             <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor="auth-name">

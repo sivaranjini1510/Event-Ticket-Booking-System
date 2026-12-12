@@ -544,16 +544,16 @@ export default function App() {
           </main>
         </div>
       ) : (
-        <main className="mx-auto grid w-full max-w-7xl flex-1 items-center gap-12 px-5 py-10 sm:px-8 sm:py-16 lg:grid-cols-[1.1fr_0.9fr]">
-          <section className="py-4 sm:py-10">
+        <main className="mx-auto grid w-full max-w-[88rem] flex-1 items-center gap-8 px-5 py-6 sm:px-8 sm:py-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12 lg:py-4">
+          <section className="py-2 sm:py-4 lg:py-0">
             <p className="text-sm font-bold uppercase tracking-[0.2em] text-indigo-600">Live a little louder</p>
-            <h1 className="mt-5 max-w-2xl text-5xl font-extrabold leading-[1.05] tracking-tight text-slate-950 sm:text-7xl">
+            <h1 className="mt-4 max-w-2xl text-5xl font-extrabold leading-[1.04] tracking-tight text-slate-950 sm:text-6xl xl:text-6xl">
               There is more to do than scroll.
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-8 text-slate-600">
+            <p className="mt-5 max-w-xl text-lg leading-8 text-slate-600">
               Find the rooms, stages, and shared moments that turn an ordinary week into a story.
             </p>
-            <div className="mt-9 flex flex-wrap gap-3 text-sm font-semibold text-slate-600">
+            <div className="mt-7 flex flex-wrap gap-3 text-sm font-semibold text-slate-600">
               <span className="rounded-full border border-slate-200 bg-white px-4 py-2">Live music</span>
               <span className="rounded-full border border-slate-200 bg-white px-4 py-2">Ideas &amp; talks</span>
               <span className="rounded-full border border-slate-200 bg-white px-4 py-2">Game day</span>
@@ -569,7 +569,7 @@ export default function App() {
         </main>
       )}
 
-      <footer className="mt-auto border-t border-slate-200 bg-white px-5 py-6 text-center text-sm text-slate-500">
+      <footer className="mt-auto border-t border-slate-200 bg-white px-5 py-4 text-center text-sm text-slate-500">
         Find your people. Find your next event.
       </footer>
     </div>
