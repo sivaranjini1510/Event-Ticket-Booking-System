@@ -33,14 +33,6 @@ You need Node.js 20.19 or newer, npm, and MongoDB running as a replica set. Mong
 
 The admin email must be a Gmail address. The admin password must have 8 to 64 characters, upper and lower case letters, a number, and a special character. Public sign-up creates a regular user account. Keep `.env` private and do not commit it.
 
-| Variable | Use |
-| --- | --- |
-| `MONGODB_URI` | MongoDB replica-set connection string |
-| `JWT_SECRET` | Private token-signing secret, at least 32 characters |
-| `CLIENT_ORIGIN` | Allowed frontend origin |
-| `ADMIN_EMAIL` | Email used by the admin seed command |
-| `ADMIN_PASSWORD` | Password used by the admin seed command |
-| `PORT` | Optional backend port; defaults to 5000 |
 
 ## Run tests and build
 
