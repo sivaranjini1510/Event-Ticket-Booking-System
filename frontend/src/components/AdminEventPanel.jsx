@@ -17,7 +17,7 @@ const emptyDraft = {
   seats: '',
 };
 
-function eventPayload(draft, category) {
+function eventPayload(draft, category, updating = false) {
   const seats = Number(draft.seats);
   return {
     eventCode: draft.eventCode.trim(),
@@ -38,21 +38,30 @@ function eventPayload(draft, category) {
     endDateTime: draft.endDateTime ? new Date(draft.endDateTime).toISOString() : null,
     ticketPrice: Number(draft.ticketPrice),
     totalSeats: seats,
-    seatsAvailable: seats,
+    ...(updating ? {} : { seatsAvailable: seats }),
   };
 }
 
-export default function AdminEventPanel({ token, onMutation, onUnauthorized }) {
+export default function AdminEventPanel({ token, onMutation, onUnauthorized, events = [] }) {
   const [draft, setDraft] = useState(emptyDraft);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [categoryGroups, setCategoryGroups] = useState([]);
+  const [dashboardStats, setDashboardStats] = useState(null);
+  const [editingEventId, setEditingEventId] = useState(null);
+  const [seatDrafts, setSeatDrafts] = useState({});
 
   useEffect(() => {
     const controller = new AbortController();
-    apiRequest('/api/events/categories', { token, signal: controller.signal })
-      .then((groups) => setCategoryGroups(Array.isArray(groups) ? groups.filter((group) => Array.isArray(group.categories)) : []))
+    Promise.all([
+      apiRequest('/api/events/categories', { token, signal: controller.signal }),
+      apiRequest('/api/admin/stats', { token, signal: controller.signal }),
+    ])
+      .then(([groups, stats]) => {
+        setCategoryGroups(Array.isArray(groups) ? groups.filter((group) => Array.isArray(group.categories)) : []);
+        if (stats && !Array.isArray(stats)) setDashboardStats(stats);
+      })
       .catch((requestError) => {
         if (requestError.name !== 'AbortError' && requestError.status === 401) onUnauthorized();
       });
@@ -79,16 +88,17 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized }) {
     setNotice('');
 
     try {
-      const result = await apiRequest('/api/events', {
-        method: 'POST',
+      const result = await apiRequest(editingEventId ? `/api/events/${editingEventId}` : '/api/events', {
+        method: editingEventId ? 'PUT' : 'POST',
         token,
-        body: eventPayload(draft, selectedCategory),
+        body: eventPayload(draft, selectedCategory, Boolean(editingEventId)),
       });
       if (!result?._id) {
         throw new Error('The server returned an invalid event');
       }
       setDraft(emptyDraft);
-      setNotice('Event created.');
+      setNotice(editingEventId ? 'Event updated.' : 'Event created.');
+      setEditingEventId(null);
       onMutation();
     } catch (requestError) {
       if (requestError.status === 401) {
@@ -101,6 +111,64 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized }) {
     }
   }
 
+  function beginEdit(event) {
+    const categoryDetails = Object.fromEntries(Object.entries(event.categoryDetails ?? {}).map(([key, value]) => [
+      key,
+      Array.isArray(value) ? value.join(', ') : value,
+    ]));
+    setDraft({
+      ...emptyDraft,
+      eventCode: event.eventCode,
+      name: event.name,
+      description: event.description ?? '',
+      imageUrl: event.imageUrl ?? '',
+      venue: event.venue,
+      city: event.city,
+      category: event.category,
+      date: new Date(event.startDateTime ?? event.date).toISOString().slice(0, 16),
+      endDateTime: event.endDateTime ? new Date(event.endDateTime).toISOString().slice(0, 16) : '',
+      ticketPrice: String(event.ticketPrice),
+      seats: String(event.totalSeats),
+      categoryDetails,
+    });
+    setEditingEventId(event._id);
+    setNotice('');
+    setError('');
+  }
+
+  async function addSeats(eventId) {
+    const seats = Number(seatDrafts[eventId]);
+    if (!Number.isInteger(seats) || seats < 1) {
+      setError('Enter a positive whole number of seats to add.');
+      return;
+    }
+    setError('');
+    setNotice('');
+    try {
+      await apiRequest(`/api/events/${eventId}/add-seats`, { method: 'POST', token, body: { seats } });
+      setNotice('Seats added.');
+      setSeatDrafts((current) => ({ ...current, [eventId]: '' }));
+      onMutation();
+    } catch (requestError) {
+      if (requestError.status === 401) onUnauthorized();
+      else setError(requestError.message);
+    }
+  }
+
+  async function deleteEvent(event) {
+    if (!window.confirm(`Delete ${event.name}? Events with booking history cannot be deleted.`)) return;
+    setError('');
+    setNotice('');
+    try {
+      await apiRequest(`/api/events/${event._id}`, { method: 'DELETE', token });
+      setNotice('Event deleted.');
+      onMutation();
+    } catch (requestError) {
+      if (requestError.status === 401) onUnauthorized();
+      else setError(requestError.message);
+    }
+  }
+
   return (
     <section aria-labelledby="admin-events-heading" className="mb-14">
       <div>
@@ -109,9 +177,25 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized }) {
           Create events
         </h2>
         <p className="mt-2 text-sm text-slate-500">
-          Admin accounts can publish and manage event inventory. Ticket booking is reserved for attendees.
+          Create and manage events and ticket inventory. Ticket booking is reserved for attendees.
         </p>
       </div>
+
+      {dashboardStats && (
+        <dl aria-label="Admin dashboard statistics" className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ['Total events', dashboardStats.totalEvents],
+            ['Tickets sold', dashboardStats.ticketsSold],
+            ['Revenue', new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(dashboardStats.revenue)],
+            ['Upcoming events', dashboardStats.upcomingEvents],
+          ].map(([label, value]) => (
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={label}>
+              <dt className="text-sm font-medium text-slate-500">{label}</dt>
+              <dd className="mt-2 text-2xl font-bold text-slate-900">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       {error && (
         <p className="mt-5 rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700" role="alert">
@@ -322,9 +406,49 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized }) {
           disabled={isSubmitting}
           type="submit"
         >
-          {isSubmitting ? 'Creating…' : 'Create event'}
+          {isSubmitting ? 'Saving…' : editingEventId ? 'Save event' : 'Create event'}
         </button>
+        {editingEventId && (
+          <button className="ml-3 rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600" onClick={() => { setEditingEventId(null); setDraft(emptyDraft); }} type="button">
+            Stop editing
+          </button>
+        )}
       </form>
+      <div className="mt-8 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <table className="w-full min-w-[800px] text-left text-sm">
+          <caption className="px-5 py-4 text-left text-lg font-bold">Manage events</caption>
+          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <tr><th className="px-5 py-3">Event</th><th className="px-4 py-3">City</th><th className="px-4 py-3">Starts</th><th className="px-4 py-3">Seats</th><th className="px-4 py-3">Actions</th></tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {events.map((event) => (
+              <tr key={event._id}>
+                <td className="px-5 py-4"><span className="font-semibold">{event.name}</span><span className="block text-xs text-slate-500">{event.eventCode}</span></td>
+                <td className="px-4 py-4">{event.city}</td>
+                <td className="px-4 py-4">{new Date(event.startDateTime ?? event.date).toLocaleDateString()}</td>
+                <td className="px-4 py-4">{event.seatsAvailable} / {event.totalSeats}</td>
+                <td className="px-4 py-4">
+                  <div className="flex items-center gap-2">
+                    <button className="rounded border border-slate-200 px-2 py-1 text-xs font-semibold" onClick={() => beginEdit(event)} type="button">Edit</button>
+                    <input
+                      aria-label={`Seats to add for ${event.name}`}
+                      className="w-20 rounded border border-slate-200 px-2 py-1"
+                      min="1"
+                      onChange={(inputEvent) => setSeatDrafts((current) => ({ ...current, [event._id]: inputEvent.target.value }))}
+                      step="1"
+                      type="number"
+                      value={seatDrafts[event._id] ?? ''}
+                    />
+                    <button aria-label={`Add seats for ${event.name}`} className="rounded border border-slate-200 px-2 py-1 text-xs font-semibold" onClick={() => addSeats(event._id)} type="button">Add seats</button>
+                    <button aria-label={`Delete ${event.name}`} className="rounded border border-rose-200 px-2 py-1 text-xs font-semibold text-rose-700" onClick={() => deleteEvent(event)} type="button">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {events.length === 0 && <tr><td className="px-5 py-8 text-center text-slate-500" colSpan={5}>No events are available to manage.</td></tr>}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

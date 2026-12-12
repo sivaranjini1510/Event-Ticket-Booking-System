@@ -41,6 +41,7 @@ export default function App() {
   const [bookingsLoading, setBookingsLoading] = useState(false);
   const [bookingActionError, setBookingActionError] = useState('');
   const [bookingNotice, setBookingNotice] = useState('');
+  const [bookingConfirmation, setBookingConfirmation] = useState(null);
   const [bookingEventId, setBookingEventId] = useState(null);
   const [cancellingBookingId, setCancellingBookingId] = useState(null);
   const [dataRevision, setDataRevision] = useState(0);
@@ -191,6 +192,7 @@ export default function App() {
         throw new Error('The server returned an invalid booking confirmation');
       }
       setBookingNotice('Booking confirmed.');
+      setBookingConfirmation(result);
       setDataRevision((revision) => revision + 1);
     } catch (error) {
       if (error.status === 401) {
@@ -220,6 +222,7 @@ export default function App() {
         throw new Error('The server returned an invalid cancellation confirmation');
       }
       setBookingNotice('Booking cancelled.');
+      setBookingConfirmation(null);
       setDataRevision((revision) => revision + 1);
     } catch (error) {
       if (error.status === 401) {
@@ -239,6 +242,7 @@ export default function App() {
     setEventError('');
     setBookingActionError('');
     setBookingNotice('');
+    setBookingConfirmation(null);
     setAppliedFilters({});
   }
 
@@ -358,6 +362,7 @@ export default function App() {
           {session.user.role === 'ADMIN' && (
             <div id="manage" className="scroll-mt-6">
               <AdminEventPanel
+                events={events}
                 onMutation={() => setDataRevision((revision) => revision + 1)}
                 onUnauthorized={handleExpiredSession}
                 token={session.token}
@@ -371,6 +376,7 @@ export default function App() {
                 bookingEventId={bookingEventId}
                 bookingError={bookingActionError}
                 bookingNotice={bookingNotice}
+                bookingConfirmation={bookingConfirmation}
                 error={eventError}
                 events={events}
                 isLoading={eventsLoading}

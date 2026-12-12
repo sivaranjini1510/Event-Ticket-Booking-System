@@ -27,6 +27,7 @@ function formatEventDate(value) {
 function EventCard({ event, bookingEventId, onBook, canBook }) {
   const [tickets, setTickets] = useState('1');
   const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const isBooking = bookingEventId === event._id;
   const hasStarted = new Date(event.date).getTime() <= Date.now();
   const restrictedAge = Number(event.categoryDetails?.ageLimit ?? 0);
@@ -34,7 +35,7 @@ function EventCard({ event, bookingEventId, onBook, canBook }) {
 
   function submitBooking(formEvent) {
     formEvent.preventDefault();
-    onBook(event._id, Number(tickets));
+    setShowConfirmation(true);
   }
 
   return (
@@ -117,6 +118,24 @@ function EventCard({ event, bookingEventId, onBook, canBook }) {
           </p>
         )}
       </div>
+      {showConfirmation && (
+        <div aria-labelledby={`confirm-booking-${event._id}`} aria-modal="true" className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" role="dialog">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 className="text-xl font-bold" id={`confirm-booking-${event._id}`}>Confirm your booking</h3>
+            <p className="mt-3 font-semibold">{event.name}</p>
+            <p className="mt-1 text-sm text-slate-600">{tickets} {Number(tickets) === 1 ? 'ticket' : 'tickets'} · Total ₹{(Number(event.ticketPrice) * Number(tickets)).toFixed(2)}</p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button className="rounded-lg px-4 py-2 font-semibold text-slate-600" onClick={() => setShowConfirmation(false)} type="button">Go back</button>
+              <button
+                className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
+                disabled={isBooking}
+                onClick={() => { setShowConfirmation(false); onBook(event._id, Number(tickets)); }}
+                type="button"
+              >Confirm booking</button>
+            </div>
+          </div>
+        </div>
+      )}
     </article>
   );
 }
@@ -128,6 +147,7 @@ export default function EventDiscovery({
   bookingEventId,
   bookingError,
   bookingNotice,
+  bookingConfirmation,
   onBook,
   onSearch,
   canBook = true,
@@ -300,6 +320,12 @@ export default function EventDiscovery({
         <p className="mt-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700" role="status">
           {bookingNotice}
         </p>
+      )}
+      {bookingConfirmation?.bookingReference && (
+        <section aria-label="Booking confirmation" className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5" role="status">
+          <h3 className="text-lg font-bold text-emerald-900">Booking confirmed</h3>
+          <p className="mt-1 text-sm text-emerald-800">Save this reference: <strong>{bookingConfirmation.bookingReference}</strong></p>
+        </section>
       )}
 
       {isLoading ? (

@@ -22,6 +22,11 @@ const userSchema = new mongoose.Schema(
       required: true,
       select: false,
     },
+    passwordScheme: {
+      type: String,
+      enum: ['bcrypt-sha256-v1'],
+      select: false,
+    },
     role: {
       type: String,
       enum: ['USER', 'ADMIN'],
