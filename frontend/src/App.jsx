@@ -17,7 +17,7 @@ import {
 const sessionStorageKey = 'event-booking-session';
 
 function readSession() {
-  const storedSession = window.sessionStorage.getItem(sessionStorageKey);
+  const storedSession = window.localStorage.getItem(sessionStorageKey);
   return storedSession ? JSON.parse(storedSession) : null;
 }
 
@@ -47,7 +47,7 @@ export default function App() {
   const [activeSection, setActiveSection] = useState('dashboard');
 
   const handleExpiredSession = useCallback(() => {
-    window.sessionStorage.removeItem(sessionStorageKey);
+    window.localStorage.removeItem(sessionStorageKey);
     setSession(null);
     setAuthError('Your session has expired. Please sign in again.');
   }, []);
@@ -161,7 +161,7 @@ export default function App() {
         throw new Error('The server returned an invalid authentication response');
       }
       const nextSession = { token: result.token, user: result.user };
-      window.sessionStorage.setItem(sessionStorageKey, JSON.stringify(nextSession));
+      window.localStorage.setItem(sessionStorageKey, JSON.stringify(nextSession));
       setSession(nextSession);
       setAppliedFilters({});
       setBookingNotice('');
@@ -233,7 +233,7 @@ export default function App() {
   }
 
   function signOut() {
-    window.sessionStorage.removeItem(sessionStorageKey);
+    window.localStorage.removeItem(sessionStorageKey);
     setSession(null);
     setAuthError('');
     setEventError('');

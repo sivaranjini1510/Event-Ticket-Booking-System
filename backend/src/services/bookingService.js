@@ -145,12 +145,15 @@ export async function cancelBooking(userId, bookingId) {
       }
 
       const seatUpdate = await Event.updateOne(
-        { _id: event._id },
+        {
+          _id: event._id,
+          $expr: { $lte: [{ $add: ['$seatsAvailable', booking.tickets] }, '$totalSeats'] },
+        },
         { $inc: { seatsAvailable: booking.tickets } },
         { session },
       );
       if (seatUpdate.matchedCount !== 1) {
-        throw new HttpError(404, 'Event not found');
+        throw new HttpError(409, 'Ticket inventory cannot be restored without exceeding event capacity');
       }
 
       cancelledBooking = updatedBooking;

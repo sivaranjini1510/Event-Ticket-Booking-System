@@ -109,7 +109,7 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized }) {
           Create events
         </h2>
         <p className="mt-2 text-sm text-slate-500">
-          Admin accounts can publish events. Booking and event updates are not available to admins.
+          Admin accounts can publish and manage event inventory. Ticket booking is reserved for attendees.
         </p>
       </div>
 
