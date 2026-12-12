@@ -1,6 +1,6 @@
 export const categoryGroups = [
   {
-    name: 'LIVE ENTERTAINMENT & NIGHTLIFE',
+    name: 'LIVE ENTERTAINMENT',
     categories: [
       {
         value: 'CONCERT_MUSIC_FESTIVAL', label: 'Concerts & Music Festivals',
@@ -18,15 +18,6 @@ export const categoryGroups = [
           { name: 'language', type: 'string', required: true },
           { name: 'showType', type: 'enum', options: ['standup', 'theatre', 'play', 'folk', 'magic', 'mentalist'] },
           { name: 'durationMinutes', type: 'number' },
-        ],
-      },
-      {
-        value: 'NIGHTLIFE_CELEBRATION', label: 'Nightlife & Celebration',
-        fields: [
-          { name: 'djOrHost', type: 'string' },
-          { name: 'dressCode', type: 'string' },
-          { name: 'ageLimit', type: 'enum', options: [18, 21], required: true },
-          { name: 'isNewYearsEve', type: 'boolean' },
         ],
       },
     ],
@@ -62,23 +53,15 @@ export const categoryGroups = [
     ],
   },
   {
-    name: 'WORKSHOPS, BUSINESS & ONLINE',
+    name: 'MOVIES & ONLINE EVENTS',
     categories: [
       {
-        value: 'WORKSHOP_CLASS', label: 'Workshops & Classes',
+        value: 'MOVIES', label: 'Movies',
         fields: [
-          { name: 'instructor', type: 'string', required: true },
-          { name: 'skillLevel', type: 'enum', options: ['beginner', 'intermediate', 'advanced'] },
+          { name: 'language', type: 'string', required: true },
+          { name: 'format', type: 'enum', options: ['2D', '3D', 'IMAX', '4DX'], required: true },
+          { name: 'certification', type: 'enum', options: ['U', 'UA', 'A', 'S'] },
           { name: 'durationMinutes', type: 'number' },
-          { name: 'materialsIncluded', type: 'boolean' },
-        ],
-      },
-      {
-        value: 'CONFERENCE_SUMMIT', label: 'Conferences & Summits',
-        fields: [
-          { name: 'speakers', type: 'string[]' },
-          { name: 'organization', type: 'string' },
-          { name: 'agendaUrl', type: 'url' },
         ],
       },
       {

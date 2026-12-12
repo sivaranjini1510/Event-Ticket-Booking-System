@@ -25,14 +25,12 @@ const updateFields = createFields.filter((field) => field !== 'seatsAvailable');
 const searchableTextFields = ['name', 'venue', 'category'];
 const categoryAliases = {
   concert: 'CONCERT_MUSIC_FESTIVAL',
-  conference: 'CONFERENCE_SUMMIT',
   theatre: 'COMEDY_STAGE_SHOW',
   comedy: 'COMEDY_STAGE_SHOW',
   sports: 'SPORTS',
-  nightlife: 'NIGHTLIFE_CELEBRATION',
   festival: 'CULTURAL_FESTIVAL',
   experience: 'EXPERIENCE_ATTRACTION',
-  workshop: 'WORKSHOP_CLASS',
+  movie: 'MOVIES',
   online: 'ONLINE_HYBRID',
 };
 
@@ -222,9 +220,8 @@ export async function createEvent(input = {}, createdBy) {
     eventData.maxTicketsPerBooking = ({
       CONCERT_MUSIC_FESTIVAL: 10,
       COMEDY_STAGE_SHOW: 8,
-      NIGHTLIFE_CELEBRATION: 6,
       SPORTS: 8,
-      WORKSHOP_CLASS: 4,
+      MOVIES: 10,
       ONLINE_HYBRID: 10,
     })[eventData.category] ?? 10;
   }
@@ -245,10 +242,14 @@ function validateCategoryDetails(category, details) {
   const rules = {
     CONCERT_MUSIC_FESTIVAL: [{ name: 'artists', type: 'array', minItems: 1 }],
     COMEDY_STAGE_SHOW: [{ name: 'performers', type: 'array', minItems: 1 }, { name: 'language', type: 'string' }],
-    NIGHTLIFE_CELEBRATION: [{ name: 'ageLimit', type: 'number', allowed: [18, 21] }],
+    MOVIES: [
+      { name: 'language', type: 'string' },
+      { name: 'format', type: 'string', allowed: ['2D', '3D', 'IMAX', '4DX'] },
+      { name: 'certification', type: 'string', allowed: ['U', 'UA', 'A', 'S'] },
+      { name: 'durationMinutes', type: 'number' },
+    ],
     SPORTS: [{ name: 'sport', type: 'string' }, { name: 'teams', type: 'array', minItems: 2 }],
     EXPERIENCE_ATTRACTION: [{ name: 'durationMinutes', type: 'number' }, { name: 'meetingPoint', type: 'string' }],
-    WORKSHOP_CLASS: [{ name: 'instructor', type: 'string' }],
     ONLINE_HYBRID: [{ name: 'mode', type: 'string', allowed: ['online', 'hybrid'] }, { name: 'platform', type: 'string' }, { name: 'meetingLink', type: 'url' }],
   }[category] ?? [];
   for (const rule of rules) {
@@ -270,7 +271,7 @@ export async function listUpcomingEvents(query = {}) {
 }
 
 export async function listAdminUpcomingEvents(adminId, now = new Date()) {
-  return Event.find({ createdBy: adminId, startDateTime: { $gt: now } }).sort({ startDateTime: 1 });
+  return Event.find({ createdBy: adminId, startDateTime: { $gt: now }, category: { $in: categoryValues } }).sort({ startDateTime: 1 });
 }
 
 export async function getEventById(id) {
@@ -330,7 +331,7 @@ function parsePrice(value, field) {
 }
 
 export async function searchUpcomingEvents(query = {}) {
-  const filter = { startDateTime: { $gt: new Date() } };
+  const filter = { startDateTime: { $gt: new Date() }, category: { $in: categoryValues } };
 
   if (query.q !== undefined) {
     if (typeof query.q !== 'string' || !query.q.trim() || query.q.length > 100) {

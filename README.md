@@ -6,7 +6,7 @@ Gatherly helps people find events and book tickets. Users can search and filter 
 
 - Gmail-only registration, login, and role-based access.
 - Event discovery by name, venue, city, date, price, availability, and category.
-- Nine event categories with booking questions that change to match the event.
+- Seven event categories: Concerts & Music Festivals, Comedy & Stage Shows, Cultural Festivals, Sports, Experiences & Attractions, Movies, and Online & Hybrid. Admin event forms show category-specific fields.
 - Seat selection, ticket tiers, attendee details, and server-calculated totals.
 - Test payments only. The app does not charge real money.
 - Booking history, owner-only cancellation, unique booking IDs, QR tickets, printing, and ticket lookup by QR scan.

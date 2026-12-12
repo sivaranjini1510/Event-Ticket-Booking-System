@@ -34,7 +34,7 @@ afterEach(() => {
 
 describe('AdminEventPanel', () => {
   const categoryGroups = [{
-    name: 'LIVE ENTERTAINMENT & NIGHTLIFE',
+    name: 'LIVE ENTERTAINMENT',
     categories: [
       { value: 'CONCERT_MUSIC_FESTIVAL', label: 'Concerts & Music Festivals', fields: [{ name: 'artists', type: 'string[]', required: true }] },
       { value: 'ONLINE_HYBRID', label: 'Online & Hybrid', fields: [{ name: 'mode', type: 'enum', options: ['online', 'hybrid'], required: true }, { name: 'meetingLink', type: 'url', required: true, private: true }] },

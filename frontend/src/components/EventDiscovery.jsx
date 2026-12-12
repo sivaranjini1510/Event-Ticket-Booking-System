@@ -16,12 +16,10 @@ const initialCriteria = {
 export const categoryImages = {
   CONCERT_MUSIC_FESTIVAL: 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&fit=crop&w=1000&q=80',
   COMEDY_STAGE_SHOW: 'https://images.unsplash.com/photo-1503095396549-807759245b35?auto=format&fit=crop&w=1000&q=80',
-  NIGHTLIFE_CELEBRATION: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?auto=format&fit=crop&w=1000&q=80',
+  MOVIES: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=1000&q=80',
   CULTURAL_FESTIVAL: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1000&q=80',
   SPORTS: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1000&q=80',
   EXPERIENCE_ATTRACTION: 'https://images.unsplash.com/photo-1530789253388-582c481c54b0?auto=format&fit=crop&w=1000&q=80',
-  WORKSHOP_CLASS: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1000&q=80',
-  CONFERENCE_SUMMIT: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1000&q=80',
   ONLINE_HYBRID: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1000&q=80',
 };
 
@@ -40,12 +38,10 @@ function formatCategory(value = 'Event') {
   const labels = {
     CONCERT_MUSIC_FESTIVAL: 'Concerts & Music Festivals',
     COMEDY_STAGE_SHOW: 'Comedy & Stage Shows',
-    NIGHTLIFE_CELEBRATION: 'Nightlife & Celebration',
+    MOVIES: 'Movies',
     CULTURAL_FESTIVAL: 'Cultural Festivals',
     SPORTS: 'Sports',
     EXPERIENCE_ATTRACTION: 'Experiences & Attractions',
-    WORKSHOP_CLASS: 'Workshops & Classes',
-    CONFERENCE_SUMMIT: 'Conferences & Summits',
     ONLINE_HYBRID: 'Online & Hybrid',
   };
   if (labels[value]) return labels[value];
@@ -71,8 +67,6 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
   const unitPrice = Math.round(Number(event.ticketPrice) * ticketMultiplier * 100) / 100;
   const totalPrice = Math.round(unitPrice * Number(tickets || 0) * 100) / 100;
   const isExperience = event.category === 'EXPERIENCE_ATTRACTION';
-  const isWorkshop = event.category === 'WORKSHOP_CLASS';
-  const isConference = event.category === 'CONFERENCE_SUMMIT';
   const isOnline = event.category === 'ONLINE_HYBRID';
   const reservedSeats = event.reservedSeats ?? [];
   const occupiedSeats = new Set(reservedSeats);
@@ -257,24 +251,6 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
               {Number(tickets) > 1 && <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Participant names (one per ticket)
                 <textarea className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" name="participantDetails" onChange={updateCheckout} required value={checkout.participantDetails} />
               </label>}
-              {isConference && <>
-                <label className="text-sm font-semibold text-slate-700">Organization
-                  <input className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" name="organizationName" onChange={updateCheckout} required value={checkout.organizationName} />
-                </label>
-                <label className="text-sm font-semibold text-slate-700">Designation
-                  <input className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" name="designation" onChange={updateCheckout} required value={checkout.designation} />
-                </label>
-                <label className="text-sm font-semibold text-slate-700">Session selection
-                  <select className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2" name="sessionSelection" onChange={updateCheckout} required value={checkout.sessionSelection}>
-                    <option value="">Select a session</option><option>Keynote</option><option>Morning sessions</option><option>Afternoon sessions</option><option>Full day</option>
-                  </select>
-                </label>
-              </>}
-              {isWorkshop && <label className="text-sm font-semibold text-slate-700">Session selection
-                <select className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2" name="sessionSelection" onChange={updateCheckout} required value={checkout.sessionSelection}>
-                  <option value="">Select a session</option><option>Morning</option><option>Afternoon</option><option>Full day</option>
-                </select>
-              </label>}
               {isExperience && <>
                 <label className="text-sm font-semibold text-slate-700">Visit date
                   <input className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" max={new Date(event.startDateTime ?? event.date).toISOString().slice(0, 10)} min={new Date().toISOString().slice(0, 10)} name="visitDate" onChange={updateCheckout} required type="date" value={checkout.visitDate} />
@@ -395,19 +371,17 @@ export default function EventDiscovery({
               value={criteria.category}
             >
               <option value="">All categories</option>
-              <optgroup label="LIVE ENTERTAINMENT & NIGHTLIFE">
+              <optgroup label="LIVE ENTERTAINMENT">
                 <option value="CONCERT_MUSIC_FESTIVAL">Concerts & Music Festivals</option>
                 <option value="COMEDY_STAGE_SHOW">Comedy & Stage Shows</option>
-                <option value="NIGHTLIFE_CELEBRATION">Nightlife & Celebration</option>
               </optgroup>
               <optgroup label="FESTIVALS, CULTURE & SPORTS">
                 <option value="CULTURAL_FESTIVAL">Cultural Festivals</option>
                 <option value="SPORTS">Sports</option>
                 <option value="EXPERIENCE_ATTRACTION">Experiences & Attractions</option>
               </optgroup>
-              <optgroup label="WORKSHOPS, BUSINESS & ONLINE">
-                <option value="WORKSHOP_CLASS">Workshops & Classes</option>
-                <option value="CONFERENCE_SUMMIT">Conferences & Summits</option>
+              <optgroup label="MOVIES & ONLINE EVENTS">
+                <option value="MOVIES">Movies</option>
                 <option value="ONLINE_HYBRID">Online & Hybrid</option>
               </optgroup>
             </select>

@@ -27,11 +27,12 @@ function createToken(role, userId = new mongoose.Types.ObjectId().toString()) {
 
 function eventPayload(overrides = {}) {
   return {
-    eventCode: 'CONF-2026-001',
-    name: 'Testing Conference',
+    eventCode: 'EVENT-2026-001',
+    name: 'Testing Event',
     venue: 'North Hall',
     city: 'Chennai',
-    category: 'CONFERENCE_SUMMIT',
+    category: 'CONCERT_MUSIC_FESTIVAL',
+    categoryDetails: { artists: ['Test Artist'] },
     date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     ticketPrice: 75,
     seatsAvailable: 40,
@@ -167,7 +168,14 @@ describe('Event API', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toHaveLength(3);
-    expect(response.body.flatMap((group) => group.categories)).toHaveLength(9);
+    const categories = response.body.flatMap((group) => group.categories);
+    expect(categories).toHaveLength(7);
+    expect(categories.map((category) => category.value)).not.toEqual(expect.arrayContaining([
+      'NIGHTLIFE_CELEBRATION', 'WORKSHOP_CLASS', 'CONFERENCE_SUMMIT',
+    ]));
+    expect(categories.find((category) => category.value === 'MOVIES').label).toBe('Movies');
+    expect(categories.find((category) => category.value === 'MOVIES').fields)
+      .toEqual(expect.arrayContaining([expect.objectContaining({ name: 'format', required: true })]));
     expect(response.body.flatMap((group) => group.categories)
       .find((category) => category.value === 'ONLINE_HYBRID').fields)
       .toEqual(expect.arrayContaining([
@@ -177,14 +185,19 @@ describe('Event API', () => {
 
   it('creates an event for an admin with normalized event code and category', async () => {
     const response = await asUser('post', '/api/events', adminToken)
-      .send(eventPayload({ eventCode: ' conf-2026-001 ', category: ' Conference ' }));
+      .send(eventPayload({
+        eventCode: ' mov-2026-001 ',
+        name: 'Movie Premiere',
+        category: ' Movies ',
+        categoryDetails: { language: 'Tamil', format: 'IMAX', certification: 'UA', durationMinutes: 150 },
+      }));
 
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({
-      eventCode: 'CONF-2026-001',
-      name: 'Testing Conference',
+      eventCode: 'MOV-2026-001',
+      name: 'Movie Premiere',
       venue: 'North Hall',
-      category: 'CONFERENCE_SUMMIT',
+      category: 'MOVIES',
       ticketPrice: 75,
       seatsAvailable: 40,
     });
@@ -195,7 +208,7 @@ describe('Event API', () => {
     await asUser('post', '/api/events', adminToken).send(eventPayload());
 
     const response = await asUser('post', '/api/events', adminToken)
-      .send(eventPayload({ eventCode: 'conf-2026-001' }));
+      .send(eventPayload({ eventCode: 'event-2026-001' }));
 
     expect(response.status).toBe(409);
     expect(response.body.message).toMatch(/event code/i);
@@ -385,13 +398,13 @@ describe('Event API', () => {
   it('allows admins to update, delete, and add seats', async () => {
     const created = await asUser('post', '/api/events', adminToken).send(eventPayload());
     const updateResponse = await asUser('put', `/api/events/${created.body._id}`, adminToken)
-      .send({ name: 'Updated Conference' });
+      .send({ name: 'Updated Event' });
     const addSeatsResponse = await asUser('post', `/api/events/${created.body._id}/add-seats`, adminToken)
       .send({ seats: 7 });
     const deleteResponse = await asUser('delete', `/api/events/${created.body._id}`, adminToken);
 
     expect(updateResponse.status).toBe(200);
-    expect(updateResponse.body.name).toBe('Updated Conference');
+    expect(updateResponse.body.name).toBe('Updated Event');
     expect(addSeatsResponse.status).toBe(200);
     expect(addSeatsResponse.body.seatsAvailable).toBe(47);
     expect(addSeatsResponse.body.totalSeats).toBe(47);
@@ -409,6 +422,6 @@ describe('Event API', () => {
     expect(updateResponse.status).toBe(403);
     expect(addSeatsResponse.status).toBe(403);
     expect((await mongoose.connection.db.collection('events').findOne({ _id: new mongoose.Types.ObjectId(created.body._id) })).name)
-      .toBe('Testing Conference');
+      .toBe('Testing Event');
   });
 });

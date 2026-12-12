@@ -73,13 +73,6 @@ function normalizeCheckout(input, event, tickets) {
     }
     if (!additionalDetails.timeSlot) throw new HttpError(400, 'Choose a visit time slot');
   }
-  if (event.category === 'WORKSHOP_CLASS' && !additionalDetails.sessionSelection) {
-    throw new HttpError(400, 'Choose a workshop session');
-  }
-  if (event.category === 'CONFERENCE_SUMMIT'
-    && (!additionalDetails.organizationName || !additionalDetails.designation || !additionalDetails.sessionSelection)) {
-    throw new HttpError(400, 'Organization, designation, and session are required for conference bookings');
-  }
   if (event.category === 'ONLINE_HYBRID') {
     const mode = additionalDetails.participationMode;
     if (!['Online', 'Offline'].includes(mode)) throw new HttpError(400, 'Choose online or offline participation');

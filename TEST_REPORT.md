@@ -21,7 +21,7 @@ npm run build --workspace frontend
 git diff --check
 ```
 
-Backend integration tests use a temporary MongoDB replica set and Supertest. They cover authentication and role checks, event management and search, checkout validation, category-specific details, seat selection and availability, price calculation, owner-only cancellation, and concurrent booking attempts. Frontend tests cover authentication, search, checkout, digital tickets, booking history, cancellation, and the admin event form.
+Backend integration tests use a temporary MongoDB replica set and Supertest. They cover authentication and role checks, event management and search, active category validation including Movies, checkout validation, category-specific details, seat selection and availability, price calculation, owner-only cancellation, and concurrent booking attempts. Frontend tests cover authentication, search, checkout, digital tickets, booking history, cancellation, and the admin event form.
 
 ## Coverage limits
 

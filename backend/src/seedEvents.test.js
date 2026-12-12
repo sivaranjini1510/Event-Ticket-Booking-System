@@ -7,11 +7,12 @@ describe('Indian sample events', () => {
     const events = createSeedEvents(now);
 
     expect(events.length).toBeGreaterThanOrEqual(20);
-    expect(new Set(events.map((event) => event.category))).toHaveProperty('size', 9);
+    expect(new Set(events.map((event) => event.category))).toHaveProperty('size', 7);
     expect(events.some((event) => event.seatsAvailable === 0)).toBe(true);
     expect(events.some((event) => event.startDateTime < now)).toBe(true);
     expect(events.some((event) => event.category === 'ONLINE_HYBRID')).toBe(true);
-    expect(events.some((event) => event.categoryDetails.isNewYearsEve)).toBe(true);
+    expect(events.some((event) => event.category === 'MOVIES' && event.categoryDetails.format === 'IMAX')).toBe(true);
+    expect(events.some((event) => ['NIGHTLIFE_CELEBRATION', 'WORKSHOP_CLASS', 'CONFERENCE_SUMMIT'].includes(event.category))).toBe(false);
     expect(events.some((event) => event.categoryDetails.isMultiDay && event.endDateTime >= event.startDateTime)).toBe(true);
   });
 });
