@@ -34,6 +34,7 @@ function checkoutPayload(tickets = 1) {
     email: 'taylor@gmail.com',
     phoneNumber: '+919876543210',
     tickets,
+    selectedSeats: Array.from({ length: tickets }, (_, index) => `S${index + 1}`),
     ticketType: 'GENERAL',
     paymentMethod: 'demo_card',
     additionalDetails: tickets > 1 ? { participantDetails: 'Taylor Guest, Sam Guest' } : {},
@@ -110,6 +111,7 @@ describe('POST /api/events/:id/book', () => {
       user: ownerId,
       event: event.id,
       tickets: 3,
+      selectedSeats: ['S1', 'S2', 'S3'],
       totalPrice: 58.5,
       status: 'confirmed',
       unitPrice: 19.5,
@@ -122,6 +124,7 @@ describe('POST /api/events/:id/book', () => {
       ticketPrice: 19.5,
     });
     expect(storedEvent.seatsAvailable).toBe(2);
+    expect(storedEvent.reservedSeats).toEqual(['S1', 'S2', 'S3']);
   });
 
   it('stores the price charged at booking time and rounds currency totals to cents', async () => {
@@ -197,7 +200,8 @@ describe('POST /api/events/:id/book', () => {
     const event = await createEvent({ seatsAvailable: 3, totalSeats: 3, maxTicketsPerBooking: 10 });
 
     const responses = await Promise.all(Array.from({ length: 10 }, (_, index) =>
-      requestAs('post', `/api/events/${event.id}/book`, index % 2 ? ownerToken : otherUserToken).send(checkoutPayload(1))));
+      requestAs('post', `/api/events/${event.id}/book`, index % 2 ? ownerToken : otherUserToken)
+        .send({ ...checkoutPayload(1), selectedSeats: [`S${(index % 3) + 1}`] })));
     const storedEvent = await Event.findById(event.id);
     const bookings = await mongoose.connection.db.collection('bookings').find({ event: event._id }).toArray();
 

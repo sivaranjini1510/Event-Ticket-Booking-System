@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminEventPanel from './AdminEventPanel.jsx';
@@ -61,7 +61,10 @@ describe('AdminEventPanel', () => {
     await user.type(screen.getByLabelText('City'), event.city);
     await screen.findByRole('option', { name: 'Concerts & Music Festivals' });
     await user.selectOptions(screen.getByLabelText('Category'), event.category);
-    await user.type(screen.getByLabelText('Event date and time'), '2099-01-15T19:00');
+    fireEvent.change(screen.getByLabelText('Event date and time date'), { target: { value: '2099-01-15' } });
+    await user.clear(screen.getByRole('spinbutton', { name: 'Event date and time hour' }));
+    await user.type(screen.getByRole('spinbutton', { name: 'Event date and time hour' }), '7');
+    await user.selectOptions(screen.getByLabelText('Event date and time AM or PM'), 'PM');
     await user.type(screen.getByLabelText('Ticket price'), '75');
     await user.type(screen.getByLabelText('Total seats'), '40');
     await user.type(screen.getByLabelText('artists *'), 'Ananya Rao');
@@ -109,7 +112,10 @@ describe('AdminEventPanel', () => {
     await user.type(screen.getByLabelText('City'), event.city);
     await screen.findByRole('option', { name: 'Concerts & Music Festivals' });
     await user.selectOptions(screen.getByLabelText('Category'), event.category);
-    await user.type(screen.getByLabelText('Event date and time'), '2099-01-15T19:00');
+    fireEvent.change(screen.getByLabelText('Event date and time date'), { target: { value: '2099-01-15' } });
+    await user.clear(screen.getByRole('spinbutton', { name: 'Event date and time hour' }));
+    await user.type(screen.getByRole('spinbutton', { name: 'Event date and time hour' }), '7');
+    await user.selectOptions(screen.getByLabelText('Event date and time AM or PM'), 'PM');
     await user.type(screen.getByLabelText('Ticket price'), '75');
     await user.type(screen.getByLabelText('Total seats'), '40');
     await user.type(screen.getByLabelText('artists *'), 'Ananya Rao');

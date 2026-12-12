@@ -1,130 +1,74 @@
-# Event Ticket Booking System
+# Gatherly Event Ticket Booking System
 
-A React and Express event discovery and booking app backed by MongoDB. It supports role-restricted event management, category-specific event data, atomic ticket bookings, cancellations, and a category-driven admin create form.
+Gatherly helps people find events and book tickets. Users can search and filter upcoming events, choose seats, pay in test mode, and see their digital tickets. Admins can create and manage events and add seats.
 
-## Stack and layout
+## Features
 
-- Backend: Node.js, Express, Mongoose, MongoDB, JWT, bcryptjs, Zod, Helmet, CORS, and `express-rate-limit`.
-- Backend integration tests: Vitest, Supertest, and temporary MongoDB replica sets.
-- Frontend: React, Vite, Tailwind CSS, Fetch API, and Vitest with React Testing Library.
+- Gmail-only registration, login, and role-based access.
+- Event discovery by name, venue, city, date, price, availability, and category.
+- Nine event categories with booking questions that change to match the event.
+- Seat selection, ticket tiers, attendee details, and server-calculated totals.
+- Test payments only. The app does not charge real money.
+- Booking history, owner-only cancellation, unique booking IDs, QR tickets, printing, and ticket lookup by QR scan.
+- Admin event create, edit, delete, and add-seats forms.
 
-```text
-backend/src/
-  routes/          Express API endpoints
-  services/        Authentication, events, admin, and booking rules
-  models/          Mongoose User, Event, and Booking schemas
-  middleware/      Authentication, role checks, and JSON errors
-  events/          Category taxonomy and dynamic-form schema
-  scripts/         Admin and sample-event seed commands
-frontend/src/
-  components/      Authentication, discovery, admin form, booking history
-  App.jsx          Session, navigation, and API orchestration
-prompts/           Unedited assessment prompt and AI chat exports
-screenshots/       UI evidence
-```
+## Technology
 
-The current backend flow is `routes → services → Mongoose models`. MongoDB transactions protect ticket decrements, booking creation, and cancellation seat returns; this requires a replica set.
+- Backend: Node.js, Express, MongoDB, Mongoose, JWT, Zod, and Vitest.
+- Frontend: React, Vite, Tailwind CSS, and Vitest with React Testing Library.
+- MongoDB replica-set transactions keep seat counts, reservations, bookings, and cancellations in sync.
 
-```mermaid
-flowchart LR
-  Browser[React and Tailwind UI] -->|JSON and bearer JWT| API[Express routes and middleware]
-  API --> Services[Auth, event, booking, admin services]
-  Services --> Models[Mongoose models]
-  Models --> Mongo[(MongoDB replica set)]
-```
+## Run locally
 
-## Local setup
+You need Node.js 20.19 or newer, npm, and MongoDB running as a replica set. MongoDB Atlas is also supported.
 
-Requirements: Node.js 20.19+, npm, and MongoDB configured as a replica set (Atlas works).
+1. From the project root, install dependencies: `npm install`.
+2. Copy `.env.example` to `.env`.
+3. Set `MONGODB_URI` to your MongoDB replica-set connection string. Set `JWT_SECRET` to a private random value with at least 32 characters. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` for the admin account.
+4. Start the backend in one terminal: `npm run dev:backend`.
+5. Start the frontend in another terminal: `npm run dev:frontend`.
+6. In a terminal, create the admin account with `npm run seed:admin`.
+7. Optional: add sample events with `npm run seed:events`.
+8. Open the frontend address printed by Vite. The backend health check is `http://localhost:5000/api/health`.
 
-1. Install from the repository root: `npm install`.
-2. Copy `.env.example` to `.env`. Set `MONGODB_URI` to a dedicated application database and replace `JWT_SECRET` with a private random secret of at least 32 characters. Configure `ADMIN_EMAIL` and `ADMIN_PASSWORD` for the seed command.
-3. Start the API with `npm run dev:backend` and the frontend with `npm run dev:frontend`.
-4. Create the administrator with `npm run seed:admin`; add the 23 Indian sample events with `npm run seed:events`.
-5. Run automated tests with `npm test`; build the frontend with `npm run build --workspace frontend`.
+The admin email must be a Gmail address. The admin password must have 8 to 64 characters, upper and lower case letters, a number, and a special character. Public sign-up creates a regular user account. Keep `.env` private and do not commit it.
 
-The admin seed requires a Gmail address and a password with 8–64 characters, uppercase and lowercase letters, a digit, a special character, and no whitespace. Public registration always assigns `USER`; only the seed command assigns `ADMIN`. Never commit `.env` or real credentials. The API health check is `GET http://localhost:5000/api/health`.
-
-| Environment variable | Purpose |
+| Variable | Use |
 | --- | --- |
-| `MONGODB_URI` | Replica-set MongoDB connection string |
-| `JWT_SECRET` | Private signing secret (at least 32 characters) |
+| `MONGODB_URI` | MongoDB replica-set connection string |
+| `JWT_SECRET` | Private token-signing secret, at least 32 characters |
 | `CLIENT_ORIGIN` | Allowed frontend origin |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Credentials for `npm run seed:admin` |
-| `PORT` | Optional API port (defaults to 5000) |
+| `ADMIN_EMAIL` | Email used by the admin seed command |
+| `ADMIN_PASSWORD` | Password used by the admin seed command |
+| `PORT` | Optional backend port; defaults to 5000 |
 
-## Roles and business rules
+## Run tests and build
 
-- `USER` can browse/search events, book tickets, view their bookings, and cancel eligible bookings. They cannot manage events.
-- `ADMIN` can create, update, delete, and add seats to events. They cannot book or view customer bookings.
-- Event categories use the nine identifiers and schemas returned by `GET /api/events/categories`.
-- Events with booking history cannot be deleted; the API returns `409`.
-- Ticket quantities must be positive integers, fit available seats and the event's per-booking limit, and target an event that has not started.
-- Booking totals preserve the ticket price at purchase time. Booking references are unique. Cancellation is owner-only, allowed before event start, and returns seats once.
-- Online meeting links are removed from event responses. A confirmed booking returns the link to its owner.
-- Registration is Gmail-only by design; email addresses are normalized to lowercase.
+- Run backend and frontend tests: `npm test`.
+- Run backend tests only: `npm run test:backend`.
+- Run frontend tests only: `npm run test:frontend`.
+- Build the frontend: `npm run build --workspace frontend`.
 
-## API overview
+See [TEST_REPORT.md](TEST_REPORT.md) for the latest results and known coverage limits.
 
-All routes return JSON. Errors include `{ "error": { "code", "message", "details" } }` (a top-level `message` remains for older clients).
+## Data and booking rules
 
-| Method and path | Access | Purpose |
-| --- | --- | --- |
-| `POST /api/auth/register` | Public | Register a `USER` with `{ "name", "email", "password" }` |
-| `POST /api/auth/login` | Public | Return `{ "token", "user" }` |
-| `GET /api/auth/me` | Authenticated | Return the current user |
-| `GET /api/events/categories` | Authenticated | Return category groups and field schemas |
-| `GET /api/events` | Authenticated | Upcoming events with page, limit, and sort parameters |
-| `GET /api/events/search` | Authenticated | Search by `q`, category, city, dates, price, and availability |
-| `GET /api/events/:id` | Authenticated | Event details without private meeting link |
-| `POST /api/events` | `ADMIN` | Create an event |
-| `PUT /api/events/:id` | `ADMIN` | Update an event while preserving booked capacity |
-| `DELETE /api/events/:id` | `ADMIN` | Delete an event without booking history |
-| `POST /api/events/:id/add-seats` | `ADMIN` | Add seats with `{ "seats": 50 }` |
-| `POST /api/events/:id/book` | `USER` | Book with `{ "tickets": 2 }` |
-| `GET /api/bookings/me` | `USER` | List the caller's bookings, newest first |
-| `POST /api/bookings/:id/cancel` | Booking owner | Cancel a confirmed booking before the event starts |
-| `GET /api/admin/stats` | `ADMIN` | Event, ticket-sales, and revenue summary |
+MongoDB stores users, events, and bookings. Bookings keep the attendee contact details, chosen seats, ticket type, event-specific answers, payment method and status, price at purchase, unique booking ID, QR payload, and an event snapshot. The event record stores total seats, remaining seats, and reserved seat numbers. Passwords are hashed; clients receive signed tokens after login.
 
-Typical success responses:
+Users can only see or cancel their own bookings. A booking can be cancelled before its event starts. Cancellation restores its seats. Events with booking history cannot be deleted. Ticket prices are calculated by the server: General uses the base price, VIP costs 1.75 times the base price, and Premium costs 2.5 times the base price. The supported payment methods are simulated test methods and do not transfer money.
 
-```json
-{"token":"<jwt>","user":{"id":"<id>","name":"Asha Rao","email":"asha@gmail.com","role":"USER"}}
-```
+## Screenshots
 
-```json
-{"bookingReference":"BK-ABC123","tickets":2,"ticketType":"VIP","unitPrice":1312.5,"totalPrice":2625,"paymentMethod":"demo_upi","paymentStatus":"succeeded","status":"confirmed"}
-```
+- [Login and registration](screenshots/landing.png)
+- [Admin dashboard](screenshots/admin-dashboard.png)
+- [Booking history and digital ticket](screenshots/booking-history.png)
 
-Example booking request:
+## AI chat history
 
-```http
-POST /api/events/665bbd69a26a1c279721a1a4/book
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{
-  "fullName":"Asha Rao",
-  "email":"asha@gmail.com",
-  "phoneNumber":"+919876543210",
-  "tickets":2,
-  "ticketType":"VIP",
-  "preferredSeating":"Front section",
-  "additionalDetails":{"participantDetails":"Asha Rao, Sam Rao"},
-  "paymentMethod":"demo_upi"
-}
-```
-
-Checkout currently uses a test payment flow. Card, UPI, and net banking options record a successful simulated payment and do not charge real money. General tickets use the event's base price; VIP and Premium use the server-calculated 1.75× and 2.5× rates. Confirmed bookings persist attendee and category-specific details and include a unique booking reference used by the digital ticket QR code.
-
-## Verification and evidence
-
-See [TEST_REPORT.md](TEST_REPORT.md) for the latest test/build results and current coverage-report limitation. UI captures are in [screenshots/](screenshots/): landing, admin dashboard, and booking history.
-
-## Prompts
-
-Keep unedited AI chat exports in [prompts/](prompts/). Do not summarize or edit the exports before adding them.
+The original build brief is preserved as provided in [prompts/master-build-prompt.txt](prompts/master-build-prompt.txt). The assessment also asks for complete, unedited chat exports. Add the Codex/ChatGPT export to this folder when it is available; it is not included yet. Do not replace the export with a summary.
 
 ## My AI Usage
 
-Codex (OpenAI) assisted with the code audit, test-first changes, implementation, and documentation. I used it to trace the existing app against the assessment brief, add failing integration and component tests, and implement the missing validation, booking, event, and seeding behavior. I reviewed the changes by running the MongoDB-backed backend tests, React tests, and production frontend build. The application itself has no AI-powered user feature; its behavior is implemented with ordinary application code.
+I used OpenAI Codex, powered by ChatGPT, to review the project against the assessment, help make code and interface changes, investigate test failures, and prepare project documentation. I used it as a coding assistant and reviewed the resulting changes. I ran the automated tests and frontend build to check the work. AI is not part of the running application.
+
+AI assistance helped me move through code changes and debugging more quickly. It can make incorrect assumptions, so I checked the project behavior and relied on automated test results before documenting the features. I will add the complete, unedited chat export to `prompts/` when it is available.

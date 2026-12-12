@@ -19,6 +19,8 @@ const event = {
   date: '2099-01-15T19:00:00.000Z',
   ticketPrice: 75,
   seatsAvailable: 40,
+  totalSeats: 40,
+  reservedSeats: [],
 };
 
 const booking = {
@@ -261,6 +263,7 @@ describe('App authentication and event discovery', () => {
     await screen.findAllByText('Community Jazz Night');
     await user.click(screen.getByRole('button', { name: 'Book tickets' }));
     await user.type(screen.getByLabelText('Phone number'), '+919876543210');
+    await user.click(screen.getByRole('button', { name: 'Seat 1, available' }));
     await user.click(screen.getByRole('button', { name: 'Pay and confirm booking' }));
 
     expect(await screen.findByText('Not enough seats available')).toBeTruthy();

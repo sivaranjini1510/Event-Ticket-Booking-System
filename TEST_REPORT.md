@@ -3,36 +3,40 @@
 **Verification date:** 2026-12-12
 **Environment:** Windows, Node.js v24.14.1
 
-## Automated results
+## Results
 
 | Check | Result |
 | --- | --- |
-| `npm test` | Passed: backend and frontend suites (60 backend tests, 13 frontend tests) |
-| `npm run build --workspace frontend` | Passed |
-| `npm audit` | Last completed audit: 0 vulnerabilities. The final retry could not reach the registry because of a self-signed certificate chain. |
-| `git diff --check` | Passed after documentation cleanup |
+| Backend test suite | Passed: 6 files, 60 tests |
+| Frontend test suite | Passed: 2 files, 13 tests |
+| Frontend production build | Passed; Vite reports a large JavaScript chunk warning |
+| `git diff --check` | Passed |
 
-The backend integration suite uses temporary MongoDB replica sets with Supertest. Coverage includes Gmail/password validation, role enforcement, category schemas, admin event operations, search/pagination, online-link privacy, booking limits, checkout detail persistence and server-calculated tier pricing, price snapshots, owner-only cancellation, and ten concurrent requests for the final three seats. Frontend tests cover auth validation, discovery/search, checkout submission, generated ticket QR codes, booking history/cancellation, and the category-driven admin form.
-
-Latest `npm test` summary:
+Commands run:
 
 ```text
-Backend:  6 test files passed, 60 tests passed
-Frontend: 2 test files passed, 13 tests passed
+npm test --workspace backend
+npm test --workspace frontend
+npm run build --workspace frontend
+git diff --check
 ```
+
+Backend integration tests use a temporary MongoDB replica set and Supertest. They cover authentication and role checks, event management and search, checkout validation, category-specific details, seat selection and availability, price calculation, owner-only cancellation, and concurrent booking attempts. Frontend tests cover authentication, search, checkout, digital tickets, booking history, cancellation, and the admin event form.
 
 ## Coverage limits
 
-The project does not currently have a coverage provider or threshold configured. The test counts above are execution results, not a coverage percentage; the requested 90% service/controller coverage target has not been measured. The backend currently uses Vitest rather than Jest, and the frontend is not yet split into React Router pages.
+No coverage provider or coverage threshold is configured, so these test counts are not a coverage percentage. The requested 90% service/controller coverage target has not been measured. The backend test framework is Vitest rather than Jest.
+
+The production build succeeds. Vite warns that the generated JavaScript bundle is larger than 500 kB after minification; code splitting can reduce this size.
 
 ## Screenshots
 
-- [Landing and sign-in](screenshots/landing.png)
+- [Login and registration](screenshots/landing.png)
 - [Admin dashboard](screenshots/admin-dashboard.png)
-- [Booking history](screenshots/booking-history.png)
+- [Booking history and digital ticket](screenshots/booking-history.png)
 
-The admin and booking-history captures use sample API responses for display. They do not create or alter database records.
+The admin dashboard and booking-history screenshots use sample API responses for display. They do not create or alter database records.
 
-## Assessment prompt
+## Assessment prompt and AI history
 
-The supplied, unedited build brief is preserved at [prompts/master-build-prompt.txt](prompts/master-build-prompt.txt). Put later unedited chat exports in the same folder.
+The supplied, unedited build brief is preserved at [prompts/master-build-prompt.txt](prompts/master-build-prompt.txt). The full Codex/ChatGPT chat export has not been provided yet. Add the original export without editing it to `prompts/` when available.

@@ -120,6 +120,9 @@ export async function bookEvent(userId, eventId, input = {}) {
       if (tickets > eventForLimit.maxTicketsPerBooking) {
         throw new HttpError(400, `Maximum ${eventForLimit.maxTicketsPerBooking} tickets are allowed per booking`);
       }
+      if (eventForLimit.seatsAvailable < tickets) {
+        throw new HttpError(409, 'Not enough seats available');
+      }
       validateSelectedSeats(input.selectedSeats, tickets, eventForLimit);
       const event = await Event.findOneAndUpdate(
         {
@@ -139,6 +142,9 @@ export async function bookEvent(userId, eventId, input = {}) {
         }
         if (currentEvent.date <= now) {
           throw new HttpError(400, 'Past or started events cannot be booked');
+        }
+        if ((currentEvent.reservedSeats ?? []).some((seat) => input.selectedSeats.includes(seat))) {
+          throw new HttpError(409, 'One or more selected seats are no longer available');
         }
         throw new HttpError(409, 'Not enough seats available');
       }
