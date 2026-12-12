@@ -13,7 +13,7 @@ const initialCriteria = {
   order: 'asc',
 };
 
-const categoryImages = {
+export const categoryImages = {
   CONCERT_MUSIC_FESTIVAL: 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&fit=crop&w=1000&q=80',
   COMEDY_STAGE_SHOW: 'https://images.unsplash.com/photo-1503095396549-807759245b35?auto=format&fit=crop&w=1000&q=80',
   NIGHTLIFE_CELEBRATION: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?auto=format&fit=crop&w=1000&q=80',
@@ -57,6 +57,7 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
   const [brokenImageUrls, setBrokenImageUrls] = useState([]);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [selectedSeats, setSelectedSeats] = useState([]);
   const [checkout, setCheckout] = useState({
     fullName: attendee?.name ?? '', email: attendee?.email ?? '', phoneNumber: '', ticketType: 'GENERAL', preferredSeating: '',
     participantDetails: '', sessionSelection: '', visitDate: '', timeSlot: '',
@@ -73,12 +74,25 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
   const isWorkshop = event.category === 'WORKSHOP_CLASS';
   const isConference = event.category === 'CONFERENCE_SUMMIT';
   const isOnline = event.category === 'ONLINE_HYBRID';
+  const reservedSeats = event.reservedSeats ?? [];
+  const occupiedSeats = new Set(reservedSeats);
+  let legacyOccupied = Math.max(0, event.totalSeats - event.seatsAvailable - reservedSeats.length);
+  for (let seatNumber = 1; seatNumber <= event.totalSeats && legacyOccupied > 0; seatNumber += 1) {
+    const seatId = `S${seatNumber}`;
+    if (!occupiedSeats.has(seatId)) {
+      occupiedSeats.add(seatId);
+      legacyOccupied -= 1;
+    }
+  }
   const imageCandidates = [event.imageUrl, categoryImages[event.category]].filter(Boolean);
   const imageUrl = imageCandidates.find((candidate) => !brokenImageUrls.includes(candidate));
 
   function submitBooking(formEvent) {
     formEvent.preventDefault();
-    if (canBook) setShowConfirmation(true);
+    if (canBook) {
+      setSelectedSeats([]);
+      setShowConfirmation(true);
+    }
   }
 
   function updateCheckout(inputEvent) {
@@ -94,11 +108,11 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
         .map((key) => [key, checkout[key]]),
     );
     setShowConfirmation(false);
-    onBook(event._id, { ...checkout, tickets: Number(tickets), additionalDetails, ageConfirmed });
+    onBook(event._id, { ...checkout, tickets: Number(tickets), selectedSeats, additionalDetails, ageConfirmed });
   }
 
   return (
-    <article className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl hover:shadow-indigo-950/5">
+    <article className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-xl hover:shadow-indigo-950/5">
       {imageUrl ? (
         <img
           alt=""
@@ -177,7 +191,7 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
             Total: ₹{totalPrice.toFixed(2)}
           </p>
           <button
-            className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white shadow-sm shadow-indigo-200 transition hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+            className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white shadow-sm shadow-indigo-200 transition-colors transition-shadow hover:bg-indigo-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
             disabled={event.seatsAvailable < 1 || hasStarted || isBooking || Number(tickets) > maxTickets}
             type="submit"
           >
@@ -195,6 +209,29 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
           <form className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl" onSubmit={completeBooking}>
             <h3 className="text-xl font-bold" id={`confirm-booking-${event._id}`}>Complete your booking</h3>
             <p className="mt-1 text-sm text-slate-600">{event.name} · {tickets} {Number(tickets) === 1 ? 'ticket' : 'tickets'}</p>
+            <section aria-label="Choose seats" className="mt-5 rounded-xl border border-slate-200 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h4 className="font-semibold text-slate-900">Choose your seats</h4>
+                  <p className="mt-1 text-sm text-slate-500">Select {tickets} {Number(tickets) === 1 ? 'seat' : 'seats'}.</p>
+                </div>
+                <div aria-label="Seat availability legend" className="flex gap-3 text-xs font-medium">
+                  <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded bg-emerald-500" />Available</span>
+                  <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded bg-rose-500" />Taken</span>
+                  <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded bg-indigo-600" />Selected</span>
+                </div>
+              </div>
+              <div className="mt-4 rounded-lg bg-slate-100 py-2 text-center text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Stage / Front</div>
+              <div className="mt-4 grid max-h-56 grid-cols-5 gap-2 overflow-y-auto p-1 sm:grid-cols-10" role="group" aria-label="Seats">
+                {Array.from({ length: event.totalSeats }, (_, index) => {
+                  const seatId = `S${index + 1}`;
+                  const unavailable = occupiedSeats.has(seatId);
+                  const selected = selectedSeats.includes(seatId);
+                  return <button aria-label={`Seat ${index + 1}${unavailable ? ', taken' : selected ? ', selected' : ', available'}`} aria-pressed={selected} className={`h-9 rounded-md text-xs font-bold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 ${unavailable ? 'cursor-not-allowed bg-rose-500' : selected ? 'bg-indigo-600' : 'bg-emerald-500 hover:bg-emerald-600'}`} disabled={unavailable} key={seatId} onClick={() => setSelectedSeats((current) => selected ? current.filter((seat) => seat !== seatId) : current.length < Number(tickets) ? [...current, seatId] : current)} type="button">{index + 1}</button>;
+                })}
+              </div>
+              <p aria-live="polite" className="mt-3 text-sm font-medium text-slate-600">Selected: {selectedSeats.length ? selectedSeats.map((seat) => seat.slice(1)).join(', ') : 'None'} ({selectedSeats.length}/{tickets})</p>
+            </section>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <label className="text-sm font-semibold text-slate-700">Full name
                 <input autoComplete="name" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" maxLength={100} name="fullName" onChange={updateCheckout} required value={checkout.fullName} />
@@ -270,7 +307,7 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
             </div>
             <div className="mt-6 flex justify-end gap-3">
               <button className="rounded-lg px-4 py-2 font-semibold text-slate-600" onClick={() => setShowConfirmation(false)} type="button">Go back</button>
-              <button className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white disabled:opacity-50" disabled={isBooking} type="submit">{isBooking ? 'Processing…' : 'Pay and confirm booking'}</button>
+              <button className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled={isBooking || selectedSeats.length !== Number(tickets)} type="submit">{isBooking ? 'Processing…' : 'Pay and confirm booking'}</button>
             </div>
           </form>
         </div>
@@ -317,7 +354,7 @@ export default function EventDiscovery({
   }
 
   return (
-    <section aria-labelledby={`${sectionId ?? 'events'}-heading`} className="mt-14 scroll-mt-24" id={sectionId}>
+    <section aria-labelledby={`${sectionId ?? 'events'}-heading`} className="scroll-mt-24" id={sectionId}>
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.18em] text-indigo-600">Make a plan</p>

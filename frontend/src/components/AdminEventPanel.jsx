@@ -42,7 +42,7 @@ function eventPayload(draft, category, updating = false) {
   };
 }
 
-export default function AdminEventPanel({ token, onMutation, onUnauthorized, refreshKey = 0, view = 'manage' }) {
+export default function AdminEventPanel({ token, onMutation, onUnauthorized, onStatsLoaded, refreshKey = 0, view = 'manage' }) {
   const [draft, setDraft] = useState(emptyDraft);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -62,14 +62,17 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized, ref
     ])
       .then(([groups, stats, ownedEvents]) => {
         setCategoryGroups(Array.isArray(groups) ? groups.filter((group) => Array.isArray(group.categories)) : []);
-        if (stats && !Array.isArray(stats)) setDashboardStats(stats);
+        if (stats && !Array.isArray(stats)) {
+          setDashboardStats(stats);
+          onStatsLoaded?.(stats);
+        }
         setEvents(Array.isArray(ownedEvents) ? ownedEvents : []);
       })
       .catch((requestError) => {
         if (requestError.name !== 'AbortError' && requestError.status === 401) onUnauthorized();
       });
     return () => controller.abort();
-  }, [token, onUnauthorized, refreshKey]);
+  }, [token, onUnauthorized, onStatsLoaded, refreshKey]);
 
   const categoryOptions = useMemo(() => categoryGroups.flatMap((group) => group.categories ?? []), [categoryGroups]);
   const selectedCategory = categoryOptions.find(({ value }) => value === draft.category);

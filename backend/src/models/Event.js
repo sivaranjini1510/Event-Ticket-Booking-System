@@ -76,6 +76,7 @@ const eventSchema = new mongoose.Schema(
         message: 'Seats available must be a whole number',
       },
     },
+    reservedSeats: { type: [String], default: [] },
     maxTicketsPerBooking: {
       type: Number,
       min: 1,

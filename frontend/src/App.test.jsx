@@ -195,6 +195,8 @@ describe('App authentication and event discovery', () => {
     await user.click(screen.getByRole('button', { name: 'Book tickets' }));
     await user.type(screen.getByLabelText('Phone number'), '+919876543210');
     await user.type(screen.getByLabelText('Participant names (one per ticket)'), 'Taylor Guest, Sam Guest');
+    await user.click(screen.getByRole('button', { name: 'Seat 1, available' }));
+    await user.click(screen.getByRole('button', { name: 'Seat 2, available' }));
     await user.click(screen.getByRole('button', { name: 'Pay and confirm booking' }));
 
     expect(await screen.findByText('Booking confirmed.')).toBeTruthy();
@@ -205,6 +207,7 @@ describe('App authentication and event discovery', () => {
     expect(fetch.mock.calls[3][0]).toBe(`/api/events/${event._id}/book`);
     expect(JSON.parse(fetch.mock.calls[3][1].body)).toMatchObject({
       tickets: 2,
+      selectedSeats: ['S1', 'S2'],
       fullName: userProfile.name,
       email: userProfile.email,
       phoneNumber: '+919876543210',

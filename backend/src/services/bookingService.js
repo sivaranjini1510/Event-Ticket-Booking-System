@@ -18,6 +18,15 @@ function validateTicketCount(tickets) {
   }
 }
 
+function validateSelectedSeats(selectedSeats, tickets, event) {
+  if (!Array.isArray(selectedSeats) || selectedSeats.length !== tickets
+    || selectedSeats.some((seat) => typeof seat !== 'string' || !/^S[1-9]\d*$/.test(seat))
+    || new Set(selectedSeats).size !== selectedSeats.length
+    || selectedSeats.some((seat) => Number(seat.slice(1)) < 1 || Number(seat.slice(1)) > event.totalSeats)) {
+    throw new HttpError(400, 'Select exactly one valid seat for each ticket');
+  }
+}
+
 const ticketMultipliers = { GENERAL: 1, VIP: 1.75, PREMIUM: 2.5 };
 const paymentMethods = ['demo_card', 'demo_upi', 'demo_netbanking'];
 const extraDetailFields = [
@@ -111,13 +120,15 @@ export async function bookEvent(userId, eventId, input = {}) {
       if (tickets > eventForLimit.maxTicketsPerBooking) {
         throw new HttpError(400, `Maximum ${eventForLimit.maxTicketsPerBooking} tickets are allowed per booking`);
       }
+      validateSelectedSeats(input.selectedSeats, tickets, eventForLimit);
       const event = await Event.findOneAndUpdate(
         {
           _id: eventId,
           date: { $gt: now },
           seatsAvailable: { $gte: tickets },
+          reservedSeats: { $nin: input.selectedSeats },
         },
-        { $inc: { seatsAvailable: -tickets } },
+        { $inc: { seatsAvailable: -tickets }, $addToSet: { reservedSeats: { $each: input.selectedSeats } } },
         { returnDocument: 'after', session },
       );
 
@@ -144,6 +155,7 @@ export async function bookEvent(userId, eventId, input = {}) {
           user: userId,
           event: event._id,
           tickets,
+          selectedSeats: input.selectedSeats,
           attendee: checkout.attendee,
           ticketType: checkout.ticketType,
           preferredSeating: checkout.preferredSeating,
@@ -235,7 +247,7 @@ export async function cancelBooking(userId, bookingId) {
           _id: event._id,
           $expr: { $lte: [{ $add: ['$seatsAvailable', booking.tickets] }, '$totalSeats'] },
         },
-        { $inc: { seatsAvailable: booking.tickets } },
+        { $inc: { seatsAvailable: booking.tickets }, $pull: { reservedSeats: { $in: booking.selectedSeats ?? [] } } },
         { session },
       );
       if (seatUpdate.matchedCount !== 1) {

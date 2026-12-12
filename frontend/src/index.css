@@ -13,3 +13,33 @@ body {
   min-width: 320px;
   min-height: 100vh;
 }
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .print-ticket,
+  .print-ticket * {
+    visibility: visible !important;
+  }
+
+  .print-ticket {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-width: 700px !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  .print-ticket .no-print {
+    display: none !important;
+  }
+}

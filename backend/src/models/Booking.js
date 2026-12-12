@@ -42,6 +42,7 @@ const bookingSchema = new mongoose.Schema(
         message: 'Ticket count must be a whole number',
       },
     },
+    selectedSeats: { type: [String], default: [] },
     attendee: { type: attendeeSchema, default: () => ({}) },
     ticketType: { type: String, enum: ['GENERAL', 'VIP', 'PREMIUM'], default: 'GENERAL' },
     preferredSeating: { type: String, trim: true, maxlength: 80, default: '' },

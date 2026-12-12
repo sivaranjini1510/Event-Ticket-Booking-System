@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.7.0",
+    "@zxing/browser": "^0.2.1",
     "axios": "^1.22.0",
     "framer-motion": "^15.0.2",
     "lucide-react": "^1.91.0",

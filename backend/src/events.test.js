@@ -51,6 +51,7 @@ function checkoutPayload(overrides = {}) {
     email: 'taylor@gmail.com',
     phoneNumber: '+919876543210',
     tickets: 1,
+    selectedSeats: Array.from({ length: overrides.tickets ?? 1 }, (_, index) => `S${index + 1}`),
     ticketType: 'GENERAL',
     paymentMethod: 'demo_card',
     ...overrides,
