@@ -47,7 +47,7 @@ function jsonResponse(body, status = 200) {
 }
 
 beforeEach(() => {
-  sessionStorage.clear();
+  localStorage.clear();
   vi.stubGlobal('fetch', vi.fn());
 });
 
@@ -71,7 +71,7 @@ describe('App authentication and event discovery', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByText('Community Jazz Night')).toBeTruthy();
-    expect(sessionStorage.getItem('event-booking-session')).toContain('signed-token');
+    expect(localStorage.getItem('event-booking-session')).toContain('signed-token');
     expect(fetch).toHaveBeenNthCalledWith(
       1,
       '/api/auth/login',
@@ -95,7 +95,7 @@ describe('App authentication and event discovery', () => {
 
     expect(await screen.findByText('Invalid email or password')).toBeTruthy();
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ email: userProfile.email, password: 'Secure@password1' });
-    expect(sessionStorage.getItem('event-booking-session')).toBeNull();
+    expect(localStorage.getItem('event-booking-session')).toBeNull();
   });
 
   it('validates Gmail addresses and registration passwords in the form', async () => {

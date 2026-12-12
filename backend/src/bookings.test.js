@@ -172,19 +172,18 @@ describe('POST /api/events/:id/book', () => {
     expect(storedEvent.seatsAvailable).toBe(4);
   });
 
-  it('does not oversell when concurrent bookings compete for the last seats', async () => {
-    const event = await createEvent({ seatsAvailable: 5 });
+  it('does not oversell when ten requests compete for the last three seats', async () => {
+    const event = await createEvent({ seatsAvailable: 3, totalSeats: 3, maxTicketsPerBooking: 10 });
 
-    const responses = await Promise.all([
-      requestAs('post', `/api/events/${event.id}/book`, ownerToken).send({ tickets: 4 }),
-      requestAs('post', `/api/events/${event.id}/book`, otherUserToken).send({ tickets: 4 }),
-    ]);
+    const responses = await Promise.all(Array.from({ length: 10 }, (_, index) =>
+      requestAs('post', `/api/events/${event.id}/book`, index % 2 ? ownerToken : otherUserToken).send({ tickets: 1 })));
     const storedEvent = await Event.findById(event.id);
     const bookings = await mongoose.connection.db.collection('bookings').find({ event: event._id }).toArray();
 
-    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
-    expect(storedEvent.seatsAvailable).toBe(1);
-    expect(bookings).toHaveLength(1);
+    expect(responses.filter((response) => response.status === 201)).toHaveLength(3);
+    expect(responses.filter((response) => response.status === 409)).toHaveLength(7);
+    expect(storedEvent.seatsAvailable).toBe(0);
+    expect(bookings).toHaveLength(3);
   });
 });
 
