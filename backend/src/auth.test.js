@@ -6,6 +6,8 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import app from './app.js';
 import { connectDatabase } from './database.js';
+import { bcryptPasswordInput } from './security/bcryptPassword.js';
+import User from './models/User.js';
 
 const jwtSecret = 'test-secret-with-more-than-thirty-two-characters';
 const validRegistration = {
@@ -101,7 +103,7 @@ describe('POST /api/auth/register', () => {
       .collection('event_ticket_accounts')
       .findOne({ email: 'taylor@gmail.com' });
     expect(storedUser.passwordHash).not.toBe(validRegistration.password);
-    expect(await bcrypt.compare(validRegistration.password, storedUser.passwordHash)).toBe(true);
+    expect(await bcrypt.compare(bcryptPasswordInput(validRegistration.password), storedUser.passwordHash)).toBe(true);
   });
 
   it('rejects invalid registration data without creating a user', async () => {
@@ -128,6 +130,41 @@ describe('POST /api/auth/register', () => {
 });
 
 describe('POST /api/auth/login', () => {
+  it('distinguishes long Unicode passwords beyond bcrypt’s 72-byte input limit', async () => {
+    const password = `Aa1!${'界'.repeat(24)}Xx`;
+    const differentPassword = `Aa1!${'界'.repeat(24)}Yy`;
+    await request(app).post('/api/auth/register').send({ ...validRegistration, password });
+
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({ email: validRegistration.email, password: differentPassword });
+
+    expect(response.status).toBe(401);
+    expect(response.body.message).toBe('Invalid email or password');
+  });
+
+  it('migrates legacy raw bcrypt password hashes after a successful login', async () => {
+    const password = 'Legacy@Password123';
+    const user = await User.create({
+      name: 'Legacy Account',
+      email: 'legacy@gmail.com',
+      passwordHash: await bcrypt.hash(password, 12),
+    });
+    await mongoose.connection.db.collection('event_ticket_accounts').updateOne(
+      { _id: user._id },
+      { $set: { role: 'user' }, $unset: { passwordScheme: 1 } },
+    );
+
+    const response = await request(app).post('/api/auth/login').send({ email: user.email, password });
+    const migrated = await User.findById(user.id).select('+passwordHash +passwordScheme');
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.role).toBe('USER');
+    expect((await User.findById(user.id)).role).toBe('USER');
+    expect(migrated.passwordScheme).toBe('bcrypt-sha256-v1');
+    expect(await bcrypt.compare(bcryptPasswordInput(password), migrated.passwordHash)).toBe(true);
+  });
+
   it('authenticates the normalized email and password', async () => {
     await request(app).post('/api/auth/register').send(validRegistration);
 

@@ -56,6 +56,19 @@ afterAll(async () => {
 });
 
 describe('Event API authorization', () => {
+  it('provides event and sales statistics only to admins', async () => {
+    const event = await asUser('post', '/api/events', adminToken).send(eventPayload({ ticketPrice: 75 }));
+    await asUser('post', `/api/events/${event.body._id}/book`, userToken).send({ tickets: 2 });
+
+    const adminResponse = await asUser('get', '/api/admin/stats', adminToken);
+    const userResponse = await asUser('get', '/api/admin/stats', userToken);
+
+    expect(adminResponse.status).toBe(200);
+    expect(adminResponse.body).toMatchObject({ totalEvents: 1, ticketsSold: 2, revenue: 150 });
+    expect(adminResponse.body.upcomingEvents).toBe(1);
+    expect(userResponse.status).toBe(403);
+  });
+
   it('seeds an admin account from explicit environment credentials', async () => {
     const account = await seedAdminAccount('OPERATIONS@gmail.com', 'Secure@admin123');
 
@@ -143,6 +156,26 @@ describe('Event API', () => {
     expect(response.status).toBe(409);
     expect(response.body.message).toMatch(/event code/i);
     expect(await mongoose.connection.db.collection('events').countDocuments()).toBe(1);
+  });
+
+  it('rejects duplicate event codes on update and protects already-booked seats', async () => {
+    const first = await asUser('post', '/api/events', adminToken)
+      .send(eventPayload({ eventCode: 'UPDATE-001' }));
+    const second = await asUser('post', '/api/events', adminToken)
+      .send(eventPayload({ eventCode: 'UPDATE-002' }));
+    await asUser('post', `/api/events/${first.body._id}/book`, userToken).send({ tickets: 2 });
+
+    const duplicate = await asUser('put', `/api/events/${second.body._id}`, adminToken)
+      .send({ eventCode: 'UPDATE-001' });
+    const tooFewSeats = await asUser('put', `/api/events/${first.body._id}`, adminToken)
+      .send({ totalSeats: 1 });
+
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.message).toMatch(/event code/i);
+    expect(tooFewSeats.status).toBe(400);
+    expect(tooFewSeats.body.message).toMatch(/already booked/i);
+    expect((await mongoose.connection.db.collection('events').findOne({ _id: new mongoose.Types.ObjectId(first.body._id) })).seatsAvailable)
+      .toBe(38);
   });
 
   it('rejects invalid event details', async () => {

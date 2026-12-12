@@ -40,11 +40,12 @@ describe('AdminEventPanel', () => {
       { value: 'ONLINE_HYBRID', label: 'Online & Hybrid', fields: [{ name: 'mode', type: 'enum', options: ['online', 'hybrid'], required: true }, { name: 'meetingLink', type: 'url', required: true, private: true }] },
     ],
   }];
+  const stats = { totalEvents: 10, ticketsSold: 25, revenue: 24000, upcomingEvents: 8 };
 
   it('creates an event using the admin token and refreshes the event list', async () => {
     const user = userEvent.setup();
     const onMutation = vi.fn();
-    fetch.mockResolvedValueOnce(jsonResponse(categoryGroups)).mockResolvedValueOnce(jsonResponse(event, 201));
+    fetch.mockResolvedValueOnce(jsonResponse(categoryGroups)).mockResolvedValueOnce(jsonResponse(stats)).mockResolvedValueOnce(jsonResponse(event, 201));
 
     render(
       <AdminEventPanel
@@ -74,7 +75,7 @@ describe('AdminEventPanel', () => {
         headers: expect.objectContaining({ Authorization: 'Bearer admin-token' }),
       }),
     );
-    const requestBody = JSON.parse(fetch.mock.calls[1][1].body);
+    const requestBody = JSON.parse(fetch.mock.calls[2][1].body);
     expect(requestBody).toMatchObject({
       eventCode: event.eventCode,
       name: event.name,
@@ -90,7 +91,7 @@ describe('AdminEventPanel', () => {
 
   it('shows API errors instead of claiming an event was created', async () => {
     const user = userEvent.setup();
-    fetch.mockResolvedValueOnce(jsonResponse(categoryGroups)).mockResolvedValueOnce(jsonResponse({
+    fetch.mockResolvedValueOnce(jsonResponse(categoryGroups)).mockResolvedValueOnce(jsonResponse(stats)).mockResolvedValueOnce(jsonResponse({
       message: 'An event with this event code already exists',
     }, 409));
 
@@ -116,24 +117,25 @@ describe('AdminEventPanel', () => {
 
     expect(await screen.findByText('An event with this event code already exists')).toBeTruthy();
     expect(screen.queryByText('Event created.')).toBeNull();
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it('renders private meeting link input when online events are selected', async () => {
     const user = userEvent.setup();
-    fetch.mockResolvedValueOnce(jsonResponse(categoryGroups));
+    fetch.mockResolvedValueOnce(jsonResponse(categoryGroups)).mockResolvedValueOnce(jsonResponse(stats));
     render(<AdminEventPanel onMutation={vi.fn()} onUnauthorized={vi.fn()} token="admin-token" />);
 
     await screen.findByRole('option', { name: 'Online & Hybrid' });
     await user.selectOptions(screen.getByLabelText('Category'), 'ONLINE_HYBRID');
 
     expect(screen.getByLabelText('meetingLink *')).toBeTruthy();
+    expect(screen.getByText('Total events')).toBeTruthy();
   });
 
   it('adds seats to an existing event from the admin table', async () => {
     const user = userEvent.setup();
     const updatedEvent = { ...event, seatsAvailable: 50, totalSeats: 50 };
-    fetch.mockResolvedValueOnce(jsonResponse(categoryGroups)).mockResolvedValueOnce(jsonResponse(updatedEvent));
+    fetch.mockResolvedValueOnce(jsonResponse(categoryGroups)).mockResolvedValueOnce(jsonResponse(stats)).mockResolvedValueOnce(jsonResponse(updatedEvent));
 
     render(
       <AdminEventPanel
@@ -148,7 +150,7 @@ describe('AdminEventPanel', () => {
     await user.click(screen.getByRole('button', { name: `Add seats for ${event.name}` }));
 
     expect(await screen.findByText('Seats added.')).toBeTruthy();
-    expect(fetch.mock.calls[1][0]).toBe(`/api/events/${event._id}/add-seats`);
-    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ seats: 10 });
+    expect(fetch.mock.calls[2][0]).toBe(`/api/events/${event._id}/add-seats`);
+    expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ seats: 10 });
   });
 });

@@ -125,11 +125,20 @@ describe('POST /api/events/:id/book', () => {
     expect(historyResponse.body[0].eventSnapshot.ticketPrice).toBe(0.1);
   });
 
-  it.each([0, -1, 1.5, '2'])('rejects invalid ticket count %s without changing seats', async (tickets) => {
+  it.each([null, 0, -1, 1.5, '2'])('rejects invalid ticket count %s without changing seats', async (tickets) => {
     const event = await createEvent({ seatsAvailable: 5 });
 
     const response = await requestAs('post', `/api/events/${event.id}/book`, ownerToken)
       .send({ tickets });
+    const storedEvent = await Event.findById(event.id);
+
+    expect(response.status).toBe(400);
+    expect(storedEvent.seatsAvailable).toBe(5);
+  });
+
+  it('rejects a missing ticket count without changing seats', async () => {
+    const event = await createEvent({ seatsAvailable: 5 });
+    const response = await requestAs('post', `/api/events/${event.id}/book`, ownerToken).send({});
     const storedEvent = await Event.findById(event.id);
 
     expect(response.status).toBe(400);

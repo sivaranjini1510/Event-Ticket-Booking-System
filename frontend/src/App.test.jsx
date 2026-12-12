@@ -23,6 +23,7 @@ const event = {
 
 const booking = {
   _id: 'booking-123',
+  bookingReference: 'BK-ABC123',
   event: event._id,
   tickets: 2,
   totalPrice: 150,
@@ -185,8 +186,10 @@ describe('App authentication and event discovery', () => {
     await user.clear(await screen.findByLabelText('Tickets for Community Jazz Night'));
     await user.type(screen.getByLabelText('Tickets for Community Jazz Night'), '2');
     await user.click(screen.getByRole('button', { name: 'Book tickets' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
 
     expect(await screen.findByText('Booking confirmed.')).toBeTruthy();
+    expect(await screen.findAllByText('BK-ABC123')).toBeTruthy();
     expect(await screen.findByText('150.00')).toBeTruthy();
     expect(fetch.mock.calls[3][0]).toBe(`/api/events/${event._id}/book`);
     expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({ tickets: 2 });
@@ -233,6 +236,7 @@ describe('App authentication and event discovery', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     await screen.findByText('Community Jazz Night');
     await user.click(screen.getByRole('button', { name: 'Book tickets' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
 
     expect(await screen.findByText('Not enough seats available')).toBeTruthy();
     expect(fetch).toHaveBeenCalledTimes(4);
