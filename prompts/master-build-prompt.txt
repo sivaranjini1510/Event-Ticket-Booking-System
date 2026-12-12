@@ -1,0 +1,1183 @@
+Act as a Senior Full-Stack Engineer, Software Architect, UI/UX Designer, Database Engineer, Security Engineer, and QA Automation Engineer.
+
+Your task is to design, develop, test, and complete a production-quality Event Ticket Booking System from the beginning.
+
+This is an Incubyte technical assessment. Follow the assessment requirements carefully, including Test-Driven Development (TDD), clean coding practices, Git version control, AI co-authorship, testing, and documentation.
+
+Do not build a basic college-level CRUD application. Build a complete, professional, modern, responsive event ticket booking platform with excellent functionality and user experience.
+
+1. PROJECT OVERVIEW
+
+Build a full-stack Event Ticket Booking System that allows users to discover upcoming events, search and filter events, book tickets, and manage their bookings.
+
+The application must support two roles:
+
+1. USER
+2. ADMIN
+Both roles must use the same dashboard architecture.
+
+The ADMIN dashboard must include all normal USER functionalities, along with additional event management capabilities.
+
+The application must have:
+
+- Secure registration and login.
+- JWT-based authentication.
+- Role-based access control.
+- Event discovery.
+- Event search and filtering.
+- Ticket booking.
+- Booking history.
+- Booking cancellation.
+- Event management.
+- Seat management.
+- MongoDB transactions.
+- Comprehensive automated testing.
+- Professional UI and animations.
+- Responsive design.
+Frontend:
+
+- React.js
+- JavaScript
+- HTML5
+- CSS3
+- Tailwind CSS
+- React Router
+- Axios
+- Lucide React icons
+- Framer Motion for animations, if appropriate.
+Backend:
+
+- Node.js
+- Express.js
+- JavaScript ES Modules
+- REST APIs
+- JWT
+- bcrypt
+Database:
+
+- MongoDB
+- MongoDB Atlas or local MongoDB
+- Mongoose
+Testing:
+
+- Jest
+- Supertest
+- React Testing Library
+- Appropriate integration and end-to-end testing tools.
+Version control:
+
+- Git
+- GitHub
+Do not change this technology stack.
+
+Use stable, compatible dependencies and avoid unnecessary packages.
+
+Build the application using a clean frontend/backend architecture.
+
+Suggested root structure:
+
+event-ticket-booking-system/
+│
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   │   ├── assets/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── layouts/
+│   │   ├── routes/
+│   │   ├── context/
+│   │   ├── hooks/
+│   │   ├── services/
+│   │   ├── utils/
+│   │   ├── styles/
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   └── package.json
+│
+├── backend/
+│   ├── src/
+│   │   ├── config/
+│   │   ├── models/
+│   │   ├── controllers/
+│   │   ├── services/
+│   │   ├── routes/
+│   │   ├── middleware/
+│   │   ├── validators/
+│   │   ├── utils/
+│   │   ├── app.js
+│   │   └── server.js
+│   ├── tests/
+│   └── package.json
+│
+├── prompts/
+├── screenshots/
+├── README.md
+└── .gitignore
+
+You may improve the folder structure if technically necessary.
+
+Maintain clear separation between:
+
+- Routes.
+- Controllers.
+- Business logic.
+- Database models.
+- Middleware.
+- Validation.
+- Frontend components.
+- API services.
+Implement secure authentication.
+
+Registration:
+
+- Name.
+- Email.
+- Password.
+- Confirm password validation.
+- Email format validation.
+- Password validation.
+- Duplicate email prevention.
+- Password hashing using bcrypt.
+- Save the user in MongoDB.
+Login:
+
+- Email.
+- Password.
+- Validate credentials.
+- Generate JWT.
+- Return authenticated user information.
+- Redirect based on the authenticated role.
+Security:
+
+- Never store plain-text passwords.
+- Never expose password hashes in API responses.
+- Never trust frontend role values.
+- Verify JWT on protected endpoints.
+- Implement proper token expiration.
+- Protect sensitive operations.
+- Use environment variables.
+- Implement secure logout and token/session cleanup.
+Roles:
+
+USER:
+
+- Normal customer account.
+ADMIN:
+
+- Administrative account.
+Public registration must always create USER accounts.
+
+Create the initial ADMIN through a controlled database seeding or setup process. Do not expose public admin registration.
+
+Implement strict Role-Based Access Control (RBAC).
+
+Both USER and ADMIN must use the same dashboard design and navigation architecture.
+
+Do not create two duplicated applications.
+
+The dashboard must dynamically render navigation items and permissions based on the authenticated user's role.
+
+USER DASHBOARD:
+
+Display:
+
+1. Dashboard
+2. Browse Events
+3. Search Events
+4. My Bookings
+5. Profile
+6. Logout
+USER permissions:
+
+- View upcoming events.
+- Search events.
+- Filter events.
+- View event details.
+- Book tickets.
+- View their own bookings.
+- Cancel their own eligible bookings.
+- View their profile.
+USER must NOT:
+
+- Create events.
+- Edit events.
+- Delete events.
+- Add seats.
+- Access admin statistics.
+- Access admin APIs.
+ADMIN DASHBOARD:
+
+Display:
+
+1. Dashboard Overview
+2. Browse Events
+3. Search Events
+4. My Bookings
+5. Manage Events
+6. Add Event
+7. Profile
+8. Logout
+ADMIN must have all USER functionalities.
+
+Additionally, ADMIN can:
+
+- Create events.
+- Update events.
+- Delete eligible events.
+- Add seats.
+- View event management statistics.
+- Manage event information.
+Important:
+ADMIN must also be able to book tickets just like a normal USER.
+
+Do not restrict ADMIN to management operations alone.
+
+DYNAMIC NAVIGATION:
+
+When USER logs in:
+
+- Hide all event management options.
+- Show customer functionalities only.
+When ADMIN logs in:
+
+- Show customer functionalities.
+- Show additional management functionality.
+The role must be obtained from verified authentication data.
+
+BACKEND SECURITY:
+
+Frontend visibility is not security.
+
+Enforce role restrictions on the backend using JWT authentication and admin authorization middleware.
+
+Admin-only endpoints:
+
+POST /api/events
+PUT /api/events/:id
+DELETE /api/events/:id
+POST /api/events/:id/add-seats
+
+Both USER and ADMIN can access authenticated customer booking operations.
+
+Return:
+
+- HTTP 401 for unauthenticated requests.
+- HTTP 403 for authenticated users without the required permission.
+Never allow frontend role manipulation to grant admin privileges.
+
+Each event must have:
+
+- Unique MongoDB ID.
+- Unique event code.
+- Event name.
+- Venue.
+- Category.
+- Date.
+- Time.
+- Ticket price.
+- Total seats.
+- Available seats.
+- Optional event description.
+- Optional event image URL.
+Supported example categories:
+
+- Concert.
+- Conference.
+- Sports.
+- Theatre.
+ADMIN can create events.
+
+Create Event Form:
+
+Fields:
+
+- Event Code.
+- Event Name.
+- Description.
+- Venue.
+- Category.
+- Event Date.
+- Event Time.
+- Ticket Price.
+- Total Seats.
+- Optional image URL.
+Validation:
+
+- All required fields must be present.
+- Event code must be unique.
+- Ticket price must be valid.
+- Seat count must be a positive whole number.
+- Event date must be valid.
+- Event should not be created with an invalid past date.
+ADMIN can edit event details.
+
+Event code uniqueness must also be validated during updates.
+
+ADMIN can add additional seats.
+
+Example:
+Current available seats: 100.
+Admin adds: 50.
+Updated available seats: 150.
+
+Use proper atomic updates.
+
+EVENT DELETION:
+
+- ADMIN can delete events with no booking history.
+- Prevent deletion if an event has booking history.
+- Show a confirmation dialog.
+- Display a clear error if deletion is not permitted.
+Build a complete event discovery experience.
+
+Display all upcoming events.
+
+Each event card must show:
+
+- Event image or visual placeholder.
+- Event name.
+- Event category.
+- Venue.
+- Date and time.
+- Ticket price.
+- Available seats.
+- Booking action.
+Implement backend-connected search and filtering.
+
+Search options:
+
+1. Event name.
+2. Venue.
+3. Category.
+4. Date range.
+5. Minimum ticket price.
+6. Maximum ticket price.
+Allow multiple filters to work together.
+
+Include:
+
+- Search input.
+- Category dropdown.
+- Date pickers.
+- Minimum price.
+- Maximum price.
+- Apply filters.
+- Clear filters.
+Provide:
+
+- Loading states.
+- Empty search results.
+- Error handling.
+- Responsive layouts.
+Search must use actual database data, not hardcoded event arrays.
+
+Implement the complete ticket booking workflow.
+
+USER or ADMIN:
+
+1. Open an event.
+2. Click Book Tickets.
+3. Display booking modal.
+4. Display event details.
+5. Display available seats.
+6. Select ticket quantity.
+7. Calculate total price dynamically.
+8. Confirm booking.
+9. Send request to backend.
+10. Verify authentication.
+11. Validate event.
+12. Verify event has not started.
+13. Validate ticket quantity.
+14. Verify sufficient seats.
+15. Calculate total amount using the current event ticket price.
+16. Save booking record.
+17. Decrease available seats.
+18. Return booking confirmation.
+19. Update frontend.
+Example:
+
+Ticket price: ₹500
+Tickets: 3
+Total: ₹1,500
+
+BOOKING VALIDATION:
+
+- Tickets must be at least 1.
+- Tickets must be a whole number.
+- Negative ticket counts must be rejected.
+- Decimal ticket counts must be rejected.
+- Zero tickets must be rejected.
+- Insufficient seats must be rejected.
+- Past events cannot be booked.
+- Sold-out events cannot be booked.
+A failed booking must not modify seat availability.
+
+BOOKING RECORD:
+
+- User ID.
+- Event ID.
+- Number of tickets.
+- Ticket price at booking time.
+- Total price.
+- Booking date and time.
+- Booking status.
+Booking status:
+
+- confirmed.
+- cancelled.
+Historical booking price must remain unchanged even if the event ticket price changes later.
+
+This is a critical feature.
+
+Prevent overselling when multiple users book tickets simultaneously.
+
+Example:
+
+Available seats: 5.
+
+User A requests 4 tickets.
+User B requests 3 tickets.
+
+The system must never confirm both bookings.
+
+Implement atomic conditional seat updates and MongoDB transactions.
+
+Booking transaction must:
+
+1. Start transaction.
+2. Verify event exists.
+3. Verify event has not started.
+4. Atomically reserve the requested seats.
+5. Create booking record.
+6. Commit transaction.
+7. Roll back everything if an operation fails.
+Cancellation must also use a transaction.
+
+Ensure booking records and available seats cannot become inconsistent.
+
+Test concurrent booking scenarios.
+
+MongoDB transactions require a transaction-capable MongoDB deployment. Configure local testing using a replica set or another appropriate transaction-capable environment.
+
+Do not claim concurrency safety without actual verification.
+
+Implement a complete My Bookings section.
+
+Display only bookings belonging to the authenticated user.
+
+For every booking display:
+
+- Booking ID.
+- Event name.
+- Event category.
+- Venue.
+- Event date and time.
+- Number of tickets.
+- Ticket price at booking.
+- Total amount.
+- Booking date.
+- Booking status.
+Add:
+
+- Confirmed filter.
+- Cancelled filter.
+- Booking history.
+- Cancellation button when eligible.
+- Responsive cards or table.
+Empty state:
+Display an attractive message when the user has no bookings.
+
+Implement cancellation correctly.
+
+Cancellation workflow:
+
+1. User opens My Bookings.
+2. Selects an eligible confirmed booking.
+3. Clicks Cancel Booking.
+4. Confirmation modal opens.
+5. User confirms.
+6. Backend verifies JWT.
+7. Backend checks booking ownership.
+8. Backend verifies booking status.
+9. Backend checks event start time.
+10. Backend updates booking status to cancelled.
+11. Backend returns the tickets to available seats.
+12. Transaction commits.
+13. Frontend refreshes the booking information.
+14. Success notification appears.
+Cancellation rules:
+
+- Only the booking owner can cancel.
+- ADMIN must also follow ownership rules for their own bookings.
+- Only confirmed bookings can be cancelled.
+- Cancellation must occur before event start.
+- Double cancellation must be rejected.
+- Seats must be returned exactly once.
+- A failed cancellation must not modify seat availability.
+AUTH:
+
+POST /api/auth/register
+POST /api/auth/login
+
+EVENTS:
+
+GET /api/events
+GET /api/events/search
+POST /api/events
+PUT /api/events/:id
+DELETE /api/events/:id
+POST /api/events/:id/add-seats
+
+BOOKINGS:
+
+POST /api/events/:id/book
+GET /api/bookings/me
+POST /api/bookings/:id/cancel
+
+Follow the assessment's API requirements.
+
+Use:
+
+- Proper HTTP methods.
+- Correct status codes.
+- Consistent JSON responses.
+- Request validation.
+- Centralized error handling.
+- Authentication middleware.
+- Admin authorization middleware.
+Document all APIs in README.
+
+Create three main MongoDB collections.
+
+USERS:
+
+- _id
+- name
+- email
+- password
+- role
+- createdAt
+- updatedAt
+EVENTS:
+
+- _id
+- eventCode
+- name
+- description
+- venue
+- category
+- date
+- ticketPrice
+- totalSeats
+- availableSeats
+- image
+- createdAt
+- updatedAt
+BOOKINGS:
+
+- _id
+- user
+- event
+- tickets
+- ticketPriceAtBooking
+- totalPrice
+- bookedAt
+- status
+- createdAt
+- updatedAt
+Use appropriate:
+
+- Mongoose schemas.
+- Required validation.
+- Unique indexes.
+- References.
+- Enum validation.
+- Number validation.
+- Date validation.
+- Timestamps.
+Never store inconsistent seat counts.
+
+Create a modern, premium, professional event-booking website.
+
+The UI must look like a real commercial event ticket booking platform.
+
+Design direction:
+
+- Modern event discovery experience.
+- Premium SaaS dashboard.
+- Clean editorial design.
+- Professional typography.
+- Consistent spacing.
+- Clear visual hierarchy.
+- Beautiful event cards.
+- Attractive dashboard.
+- Clean forms.
+- Professional tables.
+- Balanced colors.
+- Consistent iconography.
+Choose one cohesive color palette and use it throughout the application.
+
+Avoid:
+
+- Random colors.
+- Excessive gradients.
+- Too many shadows.
+- Excessive animations.
+- Cluttered layouts.
+- Unnecessary decorative elements.
+DESIGN ALL THESE SCREENS:
+
+1. Landing page.
+2. Registration page.
+3. Login page.
+4. User dashboard.
+5. Admin dashboard.
+6. Browse events.
+7. Event details.
+8. Search and filters.
+9. Booking modal.
+10. Booking success state.
+11. My Bookings.
+12. Add Event form.
+13. Edit Event form.
+14. Add Seats modal.
+15. Profile section.
+16. Error pages.
+17. Empty states.
+Create a responsive sidebar and top navigation.
+
+SIDEBAR:
+
+- Application logo.
+- Dashboard.
+- Browse Events.
+- My Bookings.
+- Manage Events (ADMIN only).
+- Profile.
+- Logout.
+ADMIN dashboard:
+Display actual backend-derived statistics:
+
+- Total events.
+- Upcoming events.
+- Available seats.
+- Event management information.
+USER dashboard:
+Display:
+
+- Upcoming events.
+- Booking summary.
+- My Bookings.
+- Relevant event discovery information.
+Do not use fake dashboard statistics.
+
+The sidebar must collapse appropriately on smaller screens.
+
+Highlight the active navigation item.
+
+The user should always understand their current location in the application.
+
+Each event card should have:
+
+- Attractive image or placeholder.
+- Category badge.
+- Event title.
+- Venue.
+- Date and time.
+- Ticket price.
+- Available seats.
+- Book Now button.
+Card interactions:
+
+- Smooth hover effect.
+- Subtle elevation.
+- Image zoom.
+- Button hover effect.
+- Consistent card heights.
+- Responsive grid.
+Display SOLD OUT when available seats are zero.
+
+Disable booking for events that have already started.
+
+Use Framer Motion where suitable.
+
+Implement smooth and lightweight animations.
+
+PAGE TRANSITIONS:
+
+- Fade-in.
+- Subtle slide transitions.
+- Smooth navigation transitions.
+DASHBOARD:
+
+- Sidebar transitions.
+- Active menu animation.
+- Dashboard card entrance animations.
+- Staggered appearance of event cards.
+EVENT CARDS:
+
+- Hover lift.
+- Image zoom.
+- Button interactions.
+- Smooth state transitions.
+BOOKING:
+
+- Modal entrance and exit.
+- Background overlay.
+- Quantity selector transitions.
+- Dynamic price updates.
+- Booking success animation.
+ADMIN:
+
+- Form transitions.
+- Confirmation modal animations.
+- Toast notifications.
+- Smooth table updates.
+BUTTONS:
+
+- Hover feedback.
+- Click feedback.
+- Loading indicators.
+- Disabled states.
+NOTIFICATIONS:
+
+Use elegant toast notifications for:
+
+- Login success.
+- Registration success.
+- Booking success.
+- Booking failure.
+- Cancellation success.
+- Event creation.
+- Event updates.
+- Event deletion.
+- Seat addition.
+- Validation errors.
+Avoid browser alert() and confirm() for normal interactions.
+
+LOADING:
+
+- Event card skeletons.
+- Dashboard loading states.
+- Button spinners.
+- Booking submission indicators.
+ACCESSIBILITY:
+
+- Respect prefers-reduced-motion.
+- Keyboard navigation.
+- Accessible modals.
+- Visible focus indicators.
+- Proper color contrast.
+Animations must not affect application performance or interfere with core functionality.
+
+Ensure the entire application works on:
+
+- Large desktop.
+- Laptop.
+- Tablet.
+- Mobile.
+- Small mobile screens.
+Verify:
+
+- Navigation.
+- Sidebar.
+- Event grids.
+- Forms.
+- Booking modal.
+- Admin management tables.
+- Dashboard cards.
+- Typography.
+- Buttons.
+- Search and filters.
+No horizontal overflow.
+
+Do not merely shrink desktop layouts. Adapt layouts properly for mobile.
+
+Implement:
+
+- JWT authentication.
+- Role-based authorization.
+- Password hashing.
+- Input validation.
+- Request sanitization where appropriate.
+- Secure database queries.
+- Environment variable protection.
+- CORS configuration.
+- Centralized error handling.
+- Proper API status codes.
+- Safe error responses.
+Never expose:
+
+- Password hashes.
+- JWT secrets.
+- Database credentials.
+- Environment variables.
+- Sensitive server information.
+Validate every critical business operation on the backend.
+
+Follow Red-Green-Refactor.
+
+Write meaningful tests before implementing new or modified business functionality.
+
+RED:
+Write a test that fails.
+
+GREEN:
+Implement minimum code to pass.
+
+REFACTOR:
+Improve the code without breaking tests.
+
+Write tests for:
+
+AUTHENTICATION:
+
+- Successful registration.
+- Duplicate email.
+- Invalid email.
+- Invalid password.
+- Successful login.
+- Incorrect password.
+- Expired JWT.
+- Invalid JWT.
+RBAC:
+
+- USER can browse events.
+- USER can book tickets.
+- USER cannot create events.
+- USER cannot edit events.
+- USER cannot delete events.
+- USER cannot add seats.
+- ADMIN can manage events.
+- ADMIN can also book tickets.
+- Both roles can access their own bookings.
+- User cannot access another user's bookings.
+EVENTS:
+
+- Create event.
+- Duplicate event code.
+- Update event.
+- Delete event without bookings.
+- Prevent deletion with booking history.
+- Search by name.
+- Search by venue.
+- Category filtering.
+- Date filtering.
+- Price filtering.
+- Combined filters.
+BOOKING:
+
+- Successful booking.
+- Zero tickets.
+- Negative tickets.
+- Decimal tickets.
+- Insufficient seats.
+- Past event.
+- Sold-out event.
+- Correct total price.
+- Seat count update.
+- Concurrent bookings.
+CANCELLATION:
+
+- Successful cancellation.
+- Wrong booking owner.
+- Already cancelled booking.
+- Cancellation after event start.
+- Correct seat restoration.
+- Transaction rollback.
+FRONTEND:
+
+- Registration form.
+- Login form.
+- Role-based navigation.
+- Event discovery.
+- Search.
+- Booking modal.
+- Booking history.
+- Cancellation.
+- Admin event forms.
+Do not remove or weaken tests to make the test suite pass.
+
+Generate a test report.
+
+Use meaningful commits throughout development.
+
+Example commits:
+
+chore: initialize project structure
+chore: configure frontend and backend
+feat: configure MongoDB connection
+feat: create database models
+test: add authentication tests
+feat: implement user registration
+feat: implement JWT login
+feat: implement role-based authorization
+feat: implement event management
+feat: implement event search and filters
+feat: implement ticket booking
+feat: implement booking cancellation
+feat: add transaction-based seat management
+feat: build responsive user dashboard
+feat: build admin dashboard
+feat: add booking UI animations
+test: add complete API integration tests
+docs: complete project documentation
+
+AI CO-AUTHORSHIP:
+
+The assessment requires AI co-authorship for every commit where AI tools were used.
+
+Add the appropriate Co-authored-by trailer after two empty lines.
+
+Use the actual AI tool identity and accurately describe its contribution.
+
+Do not falsely claim AI assistance or omit required attribution.
+
+Create a mandatory README section:
+
+# My AI Usage
+Document:
+
+- AI tools used.
+- How each tool assisted.
+- API design assistance.
+- Test generation assistance.
+- Debugging assistance.
+- UI/UX brainstorming.
+- Code review assistance.
+- Manual review and verification.
+- Reflection on AI-assisted development.
+Create a prompts/ directory at repository root.
+
+Preserve the complete AI chat history from every session used for the assessment.
+
+Use original exported formats wherever possible.
+
+If export is unavailable, save complete conversation copies as permitted by the assessment.
+
+Do not summarize, edit, or replace original conversation history with shortened descriptions.
+
+Redact only permitted credentials, personal information, and local file paths.
+
+Create a comprehensive README.md with:
+
+1. Project title.
+2. Project overview.
+3. Main features.
+4. User and admin functionality.
+5. Technology stack.
+6. Application architecture.
+7. Folder structure.
+8. Database design.
+9. API endpoint documentation.
+10. Authentication explanation.
+11. RBAC explanation.
+12. Booking workflow.
+13. Cancellation workflow.
+14. MongoDB transaction explanation.
+15. Installation instructions.
+16. Backend setup.
+17. Frontend setup.
+18. Environment variable configuration.
+19. Admin seed instructions.
+20. Testing instructions.
+21. Test report.
+22. Application screenshots.
+23. My AI Usage.
+24. Known limitations, if any.
+Provide clear commands to run the application locally.
+
+Never include actual secrets or credentials.
+
+Verify the following real user journey.
+
+USER JOURNEY:
+
+1. Open the application.
+2. Register an account.
+3. Login.
+4. Enter the user dashboard.
+5. Browse events.
+6. Search by event name.
+7. Filter by category.
+8. Filter by date and price.
+9. Open event details.
+10. Select ticket quantity.
+11. View total price.
+12. Confirm booking.
+13. Verify booking success.
+14. Verify available seats decreased.
+15. Open My Bookings.
+16. Verify booking details.
+17. Cancel booking.
+18. Verify cancelled status.
+19. Verify available seats restored.
+20. Logout.
+ADMIN JOURNEY:
+
+1. Login using an existing admin account.
+2. Enter the same dashboard architecture.
+3. Verify customer functionalities are available.
+4. Verify Manage Events is visible.
+5. View event management statistics.
+6. Create an event.
+7. Edit event details.
+8. Add additional seats.
+9. Verify updates in event discovery.
+10. Book tickets as admin.
+11. View admin's own bookings.
+12. Cancel eligible admin booking.
+13. Attempt deletion of an event with booking history.
+14. Verify deletion is rejected.
+15. Delete an event without booking history.
+16. Verify deletion.
+SECURITY JOURNEY:
+
+1. Attempt protected requests without login.
+2. Attempt admin operations as USER.
+3. Modify frontend role values.
+4. Attempt unauthorized booking cancellation.
+5. Attempt double cancellation.
+6. Attempt invalid ticket booking.
+7. Attempt to oversell tickets through simultaneous requests.
+Verify every expected result.
+
+The project is complete only when:
+
+- Frontend works.
+- Backend works.
+- MongoDB is connected.
+- Registration works.
+- Login works.
+- JWT authentication works.
+- USER and ADMIN roles work correctly.
+- Both roles use the same dashboard architecture.
+- Admin has all normal customer functionality.
+- Admin-only management is protected.
+- Event creation works.
+- Event updates work.
+- Event deletion restrictions work.
+- Seat addition works.
+- Event search works.
+- All filters work.
+- Ticket booking works.
+- Booking history works.
+- Cancellation works.
+- MongoDB transactions work in a supported environment.
+- Concurrent booking does not oversell seats.
+- Booking prices remain historically correct.
+- All important tests pass.
+- No critical console errors remain.
+- No critical backend errors remain.
+- UI is modern and professional.
+- Animations work smoothly.
+- Mobile responsiveness is verified.
+- README is complete.
+- AI usage is documented.
+- Complete AI chat history is preserved.
+- Git commit history follows assessment requirements.
+
+1. Build the entire application, not just the frontend.
+2. Do not skip backend implementation.
+3. Do not use hardcoded fake data as a replacement for MongoDB.
+4. Do not use localStorage as a replacement for backend persistence.
+5. Do not bypass authentication.
+6. Do not rely only on frontend role restrictions.
+7. Do not duplicate the USER and ADMIN dashboard.
+8. Do not remove required assessment features.
+9. Do not introduce payment gateway functionality unless explicitly requested.
+10. Do not introduce unnecessary features that distract from assessment requirements.
+11. Do not claim tests passed unless they were executed.
+12. Do not claim deployment succeeded unless verified.
+13. Do not expose credentials.
+14. Do not overwrite existing work without inspecting it.
+15. Do not skip error handling.
+16. Do not skip responsive design.
+17. Do not skip animations.
+18. Do not sacrifice data consistency for UI appearance.
+19. Do not move to final submission while critical functionality remains broken.
+20. Keep the implementation understandable so I can explain every important feature during my technical interview.
+Follow this exact sequence.
+
+PHASE 1:
+Analyze requirements and establish project architecture.
+
+PHASE 2:
+Initialize Git repository, frontend, backend, dependencies, and MongoDB.
+
+PHASE 3:
+Create database models and authentication.
+
+PHASE 4:
+Implement JWT and role-based authorization.
+
+PHASE 5:
+Implement event management APIs.
+
+PHASE 6:
+Implement event discovery and search APIs.
+
+PHASE 7:
+Implement booking and cancellation services using MongoDB transactions.
+
+PHASE 8:
+Write and execute backend tests.
+
+PHASE 9:
+Build the responsive React frontend.
+
+PHASE 10:
+Implement shared role-based dashboard.
+
+PHASE 11:
+Implement user booking functionality.
+
+PHASE 12:
+Implement admin management functionality.
+
+PHASE 13:
+Apply professional UI/UX design.
+
+PHASE 14:
+Add animations and micro-interactions.
+
+PHASE 15:
+Perform frontend/backend integration.
+
+PHASE 16:
+Run security, functional, concurrency, and regression tests.
+
+PHASE 17:
+Fix bugs and verify all workflows.
+
+PHASE 18:
+Complete README, screenshots, AI usage documentation, prompts folder, and final Git commits.
+
+For every phase:
+
+- Explain the objective.
+- Identify files to create or modify.
+- Implement the functionality.
+- Run relevant tests.
+- Fix errors.
+- Verify actual behavior.
+- Report completed and pending tasks.
+- Provide the next appropriate Git commit message.
+Do not stop after creating a plan or generating folder structures. Actually implement the application and verify it.
+
+If a tool or execution environment requires user permission, explain what is needed and wait for the required approval.
+
+Start now with the complete requirements analysis and project architecture. Then proceed with implementation until all final acceptance criteria are satisfied.
+
+FINAL PRIORITY:
+
+1. Correct business logic.
+2. Secure role-based access.
+3. Complete functionality.
+4. Database consistency.
+5. Test coverage.
+6. Professional UI/UX.
+7. Smooth animations.
+8. Documentation and assessment compliance.
+Build an application that is fully functional, visually impressive, secure, testable, and ready for the Incubyte technical assessment.
