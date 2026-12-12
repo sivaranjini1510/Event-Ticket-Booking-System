@@ -63,4 +63,4 @@ The original build brief is preserved as provided in [prompts/master-build-promp
 
 I used OpenAI Codex, powered by ChatGPT, to review the project against the assessment, help make code and interface changes, investigate test failures, and prepare project documentation. I used it as a coding assistant and reviewed the resulting changes. I ran the automated tests and frontend build to check the work. AI is not part of the running application.
 
-AI assistance helped me move through code changes and debugging more quickly. It can make incorrect assumptions, so I checked the project behavior and relied on automated test results before documenting the features. I will add the complete, unedited chat export to `prompts/` when it is available.
+AI assistance helped me move through code changes and debugging more quickly. It can make incorrect assumptions, so I checked the project behavior and relied on automated test results before documenting the features. I will add the complete, unedited chat link to `prompts/` 
