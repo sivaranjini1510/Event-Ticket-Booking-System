@@ -62,4 +62,3 @@ If the backend reports `querySrv ECONNREFUSED` for an Atlas `mongodb+srv` URI, c
 
 The Copilot SDK in VS Code helped me with project setup, tests, and troubleshooting. It was especially useful for three complex areas: secure login and admin access, booking and cancellation with correct seat counts, and connecting the React interface to the event APIs. I checked the suggestions by running the tests and trying the main features myself, and adjusted the code when needed. The application does not include an AI-powered feature; authentication, search, booking, and event management use normal application logic.
 
-Before submission, include the complete, unedited conversation export(s) in the root `prompts/` directory, as required by the assessment.
