@@ -6,11 +6,14 @@ import MyBookings from './components/MyBookings.jsx';
 import { apiRequest } from './api.js';
 import {
   CalendarDays,
+  Lightbulb,
   LayoutDashboard,
+  Mic2,
   Search,
   ShieldCheck,
   Settings,
   Ticket,
+  Trophy,
   UserRound,
 } from 'lucide-react';
 
@@ -291,11 +294,11 @@ export default function App() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f7fb] text-slate-900">
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 shadow-sm shadow-slate-900/[0.02] backdrop-blur">
+    <div className="gatherly-page-background flex min-h-screen flex-col text-slate-900">
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/80 shadow-sm shadow-slate-900/[0.02] backdrop-blur-xl">
         <div className="flex min-h-16 w-full items-center justify-between gap-4 px-3 py-3 sm:px-6 lg:px-8">
-          <a className="flex shrink-0 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-100" href="/" aria-label="Gather home">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-lg font-black text-white shadow-sm shadow-indigo-200">G</span>
+          <a className="flex shrink-0 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-100" href="/" aria-label="Gatherly home">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-lg font-black text-white shadow-sm shadow-indigo-200">G</span>
             <span className="text-lg font-extrabold tracking-tight sm:text-xl">Gather<span className="text-indigo-600">ly</span></span>
           </a>
           {session ? (
@@ -351,7 +354,7 @@ export default function App() {
 
       {session ? (
         <div className="grid w-full max-w-none flex-1 grid-cols-1 items-start gap-6 px-3 pb-16 pt-6 sm:px-6 lg:px-8 xl:grid-cols-[16rem_minmax(0,1fr)] xl:gap-6 xl:pl-0 xl:pt-0">
-          <aside className="fixed bottom-0 left-0 top-16 z-30 hidden w-64 flex-col border-y-0 border-l-0 border-r border-slate-200 bg-white p-4 shadow-sm xl:flex">
+          <aside className="fixed bottom-0 left-0 top-16 z-30 hidden w-64 flex-col border-y-0 border-l-0 border-r border-indigo-100 bg-gradient-to-b from-indigo-50 via-white to-violet-50 p-4 shadow-[4px_0_24px_-20px_rgba(79,70,229,0.35)] xl:flex">
             <nav aria-label="Dashboard navigation" className="space-y-1">
               {[
                 ['dashboard', 'Dashboard', LayoutDashboard],
@@ -544,19 +547,25 @@ export default function App() {
           </main>
         </div>
       ) : (
-        <main className="mx-auto grid w-full max-w-[88rem] flex-1 items-center gap-8 px-5 py-6 sm:px-8 sm:py-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12 lg:py-4">
-          <section className="py-2 sm:py-4 lg:py-0">
-            <p className="text-sm font-bold uppercase tracking-[0.2em] text-indigo-600">Live a little louder</p>
-            <h1 className="mt-4 max-w-2xl text-5xl font-extrabold leading-[1.04] tracking-tight text-slate-950 sm:text-6xl xl:text-6xl">
-              There is more to do than scroll.
+        <main className="mx-auto grid w-full max-w-[75rem] flex-1 items-center gap-8 px-5 py-8 sm:px-8 sm:py-10 lg:grid-cols-2 lg:gap-16 lg:py-8">
+          <section className="auth-enter py-1 sm:py-3 lg:py-0">
+            <p className="inline-flex items-center rounded-full border border-indigo-100 bg-white/80 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-indigo-700 shadow-sm">Live a little louder</p>
+            <h1 className="mt-5 max-w-xl text-5xl font-extrabold leading-[1.02] tracking-[-0.045em] text-slate-950 sm:text-6xl">
+              There is <span className="bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">more to do</span> than scroll.
             </h1>
-            <p className="mt-5 max-w-xl text-lg leading-8 text-slate-600">
+            <p className="mt-5 max-w-[30rem] text-base leading-7 text-slate-600 sm:text-lg sm:leading-[1.65]">
               Find the rooms, stages, and shared moments that turn an ordinary week into a story.
             </p>
-            <div className="mt-7 flex flex-wrap gap-3 text-sm font-semibold text-slate-600">
-              <span className="rounded-full border border-slate-200 bg-white px-4 py-2">Live music</span>
-              <span className="rounded-full border border-slate-200 bg-white px-4 py-2">Ideas &amp; talks</span>
-              <span className="rounded-full border border-slate-200 bg-white px-4 py-2">Game day</span>
+            <div className="mt-6 flex flex-wrap gap-2 text-sm font-semibold text-slate-700 sm:mt-8">
+              <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/85 px-3 py-2 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md"><Mic2 aria-hidden="true" className="text-indigo-600" size={16} />Live music</span>
+              <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/85 px-3 py-2 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md"><Lightbulb aria-hidden="true" className="text-indigo-600" size={16} />Ideas &amp; talks</span>
+              <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/85 px-3 py-2 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md"><Trophy aria-hidden="true" className="text-indigo-600" size={16} />Game day</span>
+            </div>
+            <div className="mt-6 flex items-center gap-3 border-t border-slate-200/80 pt-4 sm:mt-8 sm:pt-6">
+              <div aria-hidden="true" className="flex -space-x-2.5">
+                {['bg-indigo-600', 'bg-violet-500', 'bg-fuchsia-500', 'bg-slate-700'].map((color, index) => <span className={`grid h-9 w-9 place-items-center rounded-full border-2 border-[#f7f7fb] ${color} text-[10px] font-bold text-white`} key={color}>{['G', 'M', 'A', 'S'][index]}</span>)}
+              </div>
+              <p className="text-sm leading-5 text-slate-600">Find your people and discover<br className="hidden sm:block" /> something worth looking forward to.</p>
             </div>
           </section>
 
@@ -569,7 +578,7 @@ export default function App() {
         </main>
       )}
 
-      <footer className="mt-auto border-t border-slate-200 bg-white px-5 py-4 text-center text-sm text-slate-500">
+      <footer className="mt-auto border-t border-slate-200/80 bg-white/65 px-5 py-4 text-center text-sm text-slate-500 backdrop-blur">
         Find your people. Find your next event.
       </footer>
     </div>

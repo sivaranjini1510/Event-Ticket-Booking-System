@@ -17,6 +17,61 @@ const emptyDraft = {
   seats: '',
 };
 
+function localDateTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (part) => String(part).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function dateTimeParts(value) {
+  const [date = '', time = ''] = (value ?? '').split('T');
+  const [hourText = '', minuteText = ''] = time.split(':');
+  const hour24 = Number(hourText);
+  const hour = hourText ? (hour24 % 12 || 12) : 12;
+  return { date, hour: String(hour), minute: minuteText || '00', period: hour24 >= 12 ? 'PM' : 'AM' };
+}
+
+function composeDateTime(parts) {
+  const hour12 = Number(parts.hour || 12) % 12;
+  const hour24 = hour12 + (parts.period === 'PM' ? 12 : 0);
+  const hourText = String(hour24).padStart(2, '0');
+  const minuteText = String(parts.minute || '00').padStart(2, '0');
+  return `${parts.date}T${hourText}:${minuteText}`;
+}
+
+function DateTimeField({ id, label, name, value, minDate, onChange, required = false, className = '' }) {
+  const parts = dateTimeParts(value);
+  function update(changes) {
+    onChange(name, composeDateTime({ ...parts, ...changes }));
+  }
+
+  return (
+    <fieldset className={`min-w-0 ${className}`}>
+      <legend className="mb-1.5 text-sm font-semibold text-slate-700">{label}</legend>
+      <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1.1fr)_minmax(12rem,0.9fr)]">
+        <div>
+          <label className="sr-only" htmlFor={`${id}-date`}>{label} date</label>
+          <input className="h-11 min-w-0 w-full rounded-lg border border-slate-200 px-3 font-normal outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" id={`${id}-date`} min={minDate} onChange={(event) => update({ date: event.target.value })} required={required} type="date" value={parts.date} />
+        </div>
+        <div className="flex w-fit max-w-full items-center gap-2">
+          <label className="sr-only" htmlFor={`${id}-hour`}>{label} hour</label>
+          <input aria-label={`${label} hour`} className="h-11 w-[3.25rem] shrink-0 rounded-lg border border-slate-200 px-1 text-center font-normal outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" id={`${id}-hour`} max="12" min="1" onChange={(event) => update({ hour: event.target.value })} placeholder="hh" required={required} type="number" value={parts.hour} />
+          <span aria-hidden="true" className="font-semibold text-slate-400">:</span>
+          <label className="sr-only" htmlFor={`${id}-minute`}>{label} minute</label>
+          <input aria-label={`${label} minute`} className="h-11 w-[3.25rem] shrink-0 rounded-lg border border-slate-200 px-1 text-center font-normal outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" id={`${id}-minute`} max="59" min="0" onChange={(event) => update({ minute: event.target.value })} placeholder="mm" required={required} type="number" value={parts.minute} />
+          <label className="sr-only" htmlFor={`${id}-period`}>{label} AM or PM</label>
+          <select aria-label={`${label} AM or PM`} className="h-11 w-[4.25rem] shrink-0 rounded-lg border border-slate-200 bg-white px-2 font-normal outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" id={`${id}-period`} onChange={(event) => update({ period: event.target.value })} value={parts.period}>
+            <option value="AM">AM</option>
+            <option value="PM">PM</option>
+          </select>
+        </div>
+      </div>
+      <p className="mt-1 text-xs font-medium text-slate-500">Time shown in 12-hour format.</p>
+    </fieldset>
+  );
+}
+
 function eventPayload(draft, category, updating = false) {
   const seats = Number(draft.seats);
   return {
@@ -87,6 +142,10 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized, onS
     setDraft((current) => ({ ...current, [name]: value }));
   }
 
+  function updateDateTime(name, value) {
+    setDraft((current) => ({ ...current, [name]: value }));
+  }
+
   async function createEvent(event) {
     event.preventDefault();
     setIsSubmitting(true);
@@ -131,8 +190,8 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized, onS
       venue: event.venue,
       city: event.city,
       category: event.category,
-      date: new Date(event.startDateTime ?? event.date).toISOString().slice(0, 16),
-      endDateTime: event.endDateTime ? new Date(event.endDateTime).toISOString().slice(0, 16) : '',
+      date: localDateTime(event.startDateTime ?? event.date),
+      endDateTime: event.endDateTime ? localDateTime(event.endDateTime) : '',
       ticketPrice: String(event.ticketPrice),
       seats: String(event.totalSeats),
       categoryDetails,
@@ -308,32 +367,9 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized, onS
               value={draft.imageUrl}
             />
           </label>
-          <label className="text-sm font-semibold text-slate-700" htmlFor="create-event-date">
-            Event date and time
-            <input
-              className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 font-normal outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
-              id="create-event-date"
-              name="date"
-              onChange={updateDraft}
-              required
-              type="datetime-local"
-              value={draft.date}
-            />
-          </label>
+          <DateTimeField className="sm:col-span-2" id="create-event-date" label="Event date and time" name="date" onChange={updateDateTime} required value={draft.date} />
           {draft.categoryDetails?.isMultiDay && (
-            <label className="text-sm font-semibold text-slate-700" htmlFor="create-event-end-date">
-              Event end date and time
-              <input
-                className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 font-normal outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
-                id="create-event-end-date"
-                min={draft.date}
-                name="endDateTime"
-                onChange={updateDraft}
-                required
-                type="datetime-local"
-                value={draft.endDateTime}
-              />
-            </label>
+            <DateTimeField className="sm:col-span-2" id="create-event-end-date" label="Event end date and time" minDate={dateTimeParts(draft.date).date} name="endDateTime" onChange={updateDateTime} required value={draft.endDateTime} />
           )}
           <label className="text-sm font-semibold text-slate-700" htmlFor="create-event-price">
             Ticket price
