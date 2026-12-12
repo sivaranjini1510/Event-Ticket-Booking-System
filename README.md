@@ -60,6 +60,6 @@ If the backend reports `querySrv ECONNREFUSED` for an Atlas `mongodb+srv` URI, c
 
 ## My AI Usage
 
-The Copilot SDK in VS Code was used to analyze the assessment requirements, scaffold the project, write tests before implementation, implement the backend APIs and React authentication, event discovery, booking, and admin experiences, and troubleshoot local environment configuration. The application does not include an AI-powered feature; its booking, authentication, search, and event-management behavior use normal application logic. AI-assisted changes are reviewed and verified with automated tests and build checks.
+The Copilot SDK in VS Code helped me with project setup, tests, and troubleshooting. It was especially useful for three complex areas: secure login and admin access, booking and cancellation with correct seat counts, and connecting the React interface to the event APIs. I checked the suggestions by running the tests and trying the main features myself, and adjusted the code when needed. The application does not include an AI-powered feature; authentication, search, booking, and event management use normal application logic.
 
-Before submission, add your own reflection on how this assistance affected your workflow and include the complete, unedited conversation export(s) in the root `prompts/` directory, as required by the assessment.
+Before submission, include the complete, unedited conversation export(s) in the root `prompts/` directory, as required by the assessment.
