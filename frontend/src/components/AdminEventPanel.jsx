@@ -220,6 +220,16 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized, onS
 
   function updateDraft(event) {
     const { name, value } = event.target;
+    if (name === 'category') {
+      setDraft((current) => ({
+        ...current,
+        category: value,
+        categoryDetails: ['CULTURAL_FESTIVAL', 'EXPERIENCE_ATTRACTION'].includes(value)
+          ? { ...current.categoryDetails, seatingType: current.category === value ? current.categoryDetails?.seatingType ?? 'GENERAL_ADMISSION' : 'GENERAL_ADMISSION' }
+          : current.categoryDetails,
+      }));
+      return;
+    }
     if (name.startsWith('categoryDetails.')) {
       const field = name.slice('categoryDetails.'.length);
       setDraft((current) => ({ ...current, categoryDetails: { ...current.categoryDetails, [field]: value } }));
@@ -590,7 +600,11 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized, onS
                       value={draft.categoryDetails?.[field.name] ?? ''}
                     >
                       <option value="">Select…</option>
-                      {field.options.map((option) => <option key={option} value={option}>{option}</option>)}
+                      {field.options.map((option) => <option key={option} value={option}>{({
+                        RESERVED_SEATING: 'Reserved Seating',
+                        GENERAL_ADMISSION: 'General Admission',
+                        STANDING_OPEN_AREA: 'Standing / Open Area',
+                      })[option] ?? option}</option>)}
                     </select>
                   ) : field.type === 'boolean' ? (
                     <input

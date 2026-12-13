@@ -28,6 +28,7 @@ export const categoryGroups = [
       {
         value: 'CULTURAL_FESTIVAL', label: 'Cultural Festivals',
         fields: [
+          { name: 'seatingType', type: 'enum', options: ['RESERVED_SEATING', 'GENERAL_ADMISSION', 'STANDING_OPEN_AREA'], required: true },
           { name: 'festivalType', type: 'enum', options: ['arts', 'food', 'lifestyle', 'seasonal'] },
           { name: 'isMultiDay', type: 'boolean' },
         ],
@@ -44,6 +45,7 @@ export const categoryGroups = [
       {
         value: 'EXPERIENCE_ATTRACTION', label: 'Experiences & Attractions',
         fields: [
+          { name: 'seatingType', type: 'enum', options: ['RESERVED_SEATING', 'GENERAL_ADMISSION', 'STANDING_OPEN_AREA'], required: true },
           { name: 'experienceType', type: 'string' },
           { name: 'durationMinutes', type: 'number', required: true },
           { name: 'meetingPoint', type: 'string', required: true },

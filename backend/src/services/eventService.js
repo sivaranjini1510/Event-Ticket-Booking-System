@@ -34,6 +34,8 @@ const categoryAliases = {
   movie: 'MOVIES',
   online: 'ONLINE_HYBRID',
 };
+const optionalSeatingCategories = ['CULTURAL_FESTIVAL', 'EXPERIENCE_ATTRACTION'];
+const seatingTypes = ['RESERVED_SEATING', 'GENERAL_ADMISSION', 'STANDING_OPEN_AREA'];
 
 function assertObject(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -204,6 +206,7 @@ export async function createEvent(input = {}, createdBy) {
   if (eventData.category === 'MOVIES') {
     throw new HttpError(400, 'Create a movie first, then schedule it in Show Management');
   }
+  eventData.categoryDetails ??= {};
   if (createdBy) eventData.createdBy = createdBy;
   if (!eventData.startDateTime) {
     if (typeof input.date !== 'string') throw new HttpError(400, 'startDateTime is required');
@@ -214,6 +217,11 @@ export async function createEvent(input = {}, createdBy) {
     throw new HttpError(400, 'End date and time must be on or after the start date and time');
   }
   validateCategoryDetails(eventData.category, eventData.categoryDetails ?? {});
+  if (optionalSeatingCategories.includes(eventData.category)) {
+    const seatingType = eventData.categoryDetails.seatingType ?? 'GENERAL_ADMISSION';
+    if (!seatingTypes.includes(seatingType)) throw new HttpError(400, 'Seating type is invalid');
+    eventData.categoryDetails.seatingType = seatingType;
+  }
   if (eventData.category === 'ONLINE_HYBRID' && eventData.categoryDetails?.mode === 'online') {
     eventData.venue = 'Online';
     eventData.city = 'Online';
@@ -257,6 +265,10 @@ function validateCategoryDetails(category, details) {
     EXPERIENCE_ATTRACTION: [{ name: 'durationMinutes', type: 'number' }, { name: 'meetingPoint', type: 'string' }],
     ONLINE_HYBRID: [{ name: 'mode', type: 'string', allowed: ['online', 'hybrid'] }, { name: 'platform', type: 'string' }, { name: 'meetingLink', type: 'url' }],
   }[category] ?? [];
+  if (optionalSeatingCategories.includes(category)
+    && details.seatingType !== undefined && !seatingTypes.includes(details.seatingType)) {
+    throw new HttpError(400, 'Category detail seatingType has an unsupported value');
+  }
   for (const rule of rules) {
     const value = details[rule.name];
     if ((rule.type === 'array' && (!Array.isArray(value) || value.length < rule.minItems))
@@ -439,6 +451,10 @@ export async function updateEvent(id, input = {}) {
     if (!existing) throw new HttpError(404, 'Event not found');
     const updatedCategory = eventData.category ?? existing.category;
     const updatedDetails = { ...(existing.categoryDetails ?? {}), ...(eventData.categoryDetails ?? {}) };
+    if (optionalSeatingCategories.includes(updatedCategory)) {
+      updatedDetails.seatingType ??= 'GENERAL_ADMISSION';
+      if (!seatingTypes.includes(updatedDetails.seatingType)) throw new HttpError(400, 'Seating type is invalid');
+    }
     validateCategoryDetails(updatedCategory, updatedDetails);
     const updatedStart = eventData.startDateTime ?? existing.startDateTime;
     const updatedEnd = eventData.endDateTime ?? existing.endDateTime;

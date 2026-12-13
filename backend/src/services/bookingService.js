@@ -27,6 +27,12 @@ function validateSelectedSeats(selectedSeats, tickets, event) {
   }
 }
 
+function requiresVisualSeats(event) {
+  if (['MOVIES', 'SPORTS', 'CONCERT_MUSIC_FESTIVAL', 'COMEDY_STAGE_SHOW'].includes(event.category)) return true;
+  return ['CULTURAL_FESTIVAL', 'EXPERIENCE_ATTRACTION'].includes(event.category)
+    && event.categoryDetails?.seatingType === 'RESERVED_SEATING';
+}
+
 const ticketMultipliers = { GENERAL: 1, VIP: 1.75, PREMIUM: 2.5 };
 const paymentMethods = ['demo_card', 'demo_upi', 'demo_netbanking', 'demo_debit_card', 'demo_credit_card'];
 const extraDetailFields = [
@@ -116,20 +122,22 @@ export async function bookEvent(userId, eventId, input = {}) {
       if (eventForLimit.seatsAvailable < tickets) {
         throw new HttpError(409, 'Not enough seats available');
       }
-      validateSelectedSeats(input.selectedSeats, tickets, eventForLimit);
       const isMovie = eventForLimit.category === 'MOVIES';
+      const visualSeatsRequired = requiresVisualSeats(eventForLimit);
+      const selectedSeats = visualSeatsRequired ? input.selectedSeats : [];
+      if (visualSeatsRequired) validateSelectedSeats(selectedSeats, tickets, eventForLimit);
       const couponCode = typeof input.couponCode === 'string' ? input.couponCode.trim().toUpperCase() : '';
       if (couponCode && (!isMovie || couponCode !== 'MOVIE10')) {
         throw new HttpError(400, 'Coupon code is invalid');
       }
       const seatPricing = { REGULAR: 1, PREMIUM: 1.3, RECLINER: 1.8 };
       const seatMap = eventForLimit.categoryDetails?.seatMap ?? [];
-      const selectedSeatTypes = input.selectedSeats.map((seat) => {
+      const selectedSeatTypes = selectedSeats.map((seat) => {
         const matchedSeat = seatMap.find((item) => item.seatNumber === seat);
         return isMovie ? (matchedSeat?.seatType ?? 'REGULAR') : 'GENERAL';
       });
       const subtotalBeforeDiscount = isMovie
-        ? input.selectedSeats.reduce((total, _seat, index) => total + eventForLimit.ticketPrice * seatPricing[selectedSeatTypes[index]], 0)
+        ? selectedSeats.reduce((total, _seat, index) => total + eventForLimit.ticketPrice * seatPricing[selectedSeatTypes[index]], 0)
         : eventForLimit.ticketPrice * tickets * ticketMultipliers[input.ticketType ?? 'GENERAL'];
       const subtotal = Math.round(subtotalBeforeDiscount * 100) / 100;
       const convenienceFee = isMovie ? tickets * 30 : 0;
@@ -141,9 +149,12 @@ export async function bookEvent(userId, eventId, input = {}) {
           _id: eventId,
           date: { $gt: now },
           seatsAvailable: { $gte: tickets },
-          reservedSeats: { $nin: input.selectedSeats },
+          ...(visualSeatsRequired ? { reservedSeats: { $nin: selectedSeats } } : {}),
         },
-        { $inc: { seatsAvailable: -tickets }, $addToSet: { reservedSeats: { $each: input.selectedSeats } } },
+        {
+          $inc: { seatsAvailable: -tickets },
+          ...(visualSeatsRequired ? { $addToSet: { reservedSeats: { $each: selectedSeats } } } : {}),
+        },
         { returnDocument: 'after', session },
       );
 
@@ -155,7 +166,7 @@ export async function bookEvent(userId, eventId, input = {}) {
         if (currentEvent.date <= now) {
           throw new HttpError(400, 'Past or started events cannot be booked');
         }
-        if ((currentEvent.reservedSeats ?? []).some((seat) => input.selectedSeats.includes(seat))) {
+        if (visualSeatsRequired && (currentEvent.reservedSeats ?? []).some((seat) => selectedSeats.includes(seat))) {
           throw new HttpError(409, 'One or more selected seats are no longer available');
         }
         throw new HttpError(409, 'Not enough seats available');
@@ -172,7 +183,7 @@ export async function bookEvent(userId, eventId, input = {}) {
           user: userId,
           event: event._id,
           tickets,
-          selectedSeats: input.selectedSeats,
+          selectedSeats,
           selectedSeatTypes,
           couponCode,
           priceBreakdown: { subtotal, convenienceFee, gst, discount },

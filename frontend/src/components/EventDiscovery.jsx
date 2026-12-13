@@ -70,6 +70,9 @@ function EventCard({ event, bookingEventId, onBook, onMovieBook, canBook, attend
   const isExperience = event.category === 'EXPERIENCE_ATTRACTION';
   const isOnline = event.category === 'ONLINE_HYBRID';
   const canBookThisEvent = canBook && event.category !== 'MOVIES';
+  const hasVisualSeatSelection = ['SPORTS', 'CONCERT_MUSIC_FESTIVAL', 'COMEDY_STAGE_SHOW', 'MOVIES'].includes(event.category)
+    || (['CULTURAL_FESTIVAL', 'EXPERIENCE_ATTRACTION'].includes(event.category)
+      && event.categoryDetails?.seatingType === 'RESERVED_SEATING');
   const reservedSeats = event.reservedSeats ?? [];
   const occupiedSeats = new Set(reservedSeats);
   let legacyOccupied = Math.max(0, event.totalSeats - event.seatsAvailable - reservedSeats.length);
@@ -140,7 +143,7 @@ function EventCard({ event, bookingEventId, onBook, onMovieBook, canBook, attend
           <p className="text-sm text-slate-500">
             {event.seatsAvailable === 0
               ? 'SOLD OUT'
-              : `${event.seatsAvailable} ${event.seatsAvailable === 1 ? 'seat' : 'seats'} left`}
+              : `${event.seatsAvailable} ${event.seatsAvailable === 1 ? (hasVisualSeatSelection ? 'seat' : 'ticket') : (hasVisualSeatSelection ? 'seats' : 'tickets')} left`}
           </p>
         </div>
         {canBookThisEvent ? (
@@ -184,7 +187,7 @@ function EventCard({ event, bookingEventId, onBook, onMovieBook, canBook, attend
                 value={tickets}
               />
             </label>
-            <section aria-label="Choose seats" className="mt-5 rounded-xl border border-slate-200 p-4">
+            {hasVisualSeatSelection && <section aria-label="Choose seats" className="mt-5 rounded-xl border border-slate-200 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h4 className="font-semibold text-slate-900">Choose your seats</h4>
@@ -206,7 +209,7 @@ function EventCard({ event, bookingEventId, onBook, onMovieBook, canBook, attend
                 })}
               </div>
               <p aria-live="polite" className="mt-3 text-sm font-medium text-slate-600">Selected: {selectedSeats.length ? selectedSeats.map((seat) => seat.slice(1)).join(', ') : 'None'} ({selectedSeats.length}/{tickets})</p>
-            </section>
+            </section>}
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <label className="text-sm font-semibold text-slate-700">Full name
                 <input autoComplete="name" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" maxLength={100} name="fullName" onChange={updateCheckout} required value={checkout.fullName} />
@@ -224,11 +227,11 @@ function EventCard({ event, bookingEventId, onBook, onMovieBook, canBook, attend
                   <option value="PREMIUM">Premium · ₹{(Number(event.ticketPrice) * 2.5).toFixed(2)}</option>
                 </select>
               </label>
-              <label className="text-sm font-semibold text-slate-700">Preferred seating
+              {hasVisualSeatSelection && <label className="text-sm font-semibold text-slate-700">Preferred seating
                 <select className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2" name="preferredSeating" onChange={updateCheckout} value={checkout.preferredSeating}>
                   <option value="">No preference</option><option>Front section</option><option>Middle section</option><option>Rear section</option><option>Accessible seating</option>
                 </select>
-              </label>
+              </label>}
               {Number(tickets) > 1 && <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Participant names (one per ticket)
                 <textarea className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" name="participantDetails" onChange={updateCheckout} required value={checkout.participantDetails} />
               </label>}
@@ -264,7 +267,7 @@ function EventCard({ event, bookingEventId, onBook, onMovieBook, canBook, attend
             </div>
             <div className="mt-6 flex justify-end gap-3">
               <button className="rounded-lg px-4 py-2 font-semibold text-slate-600" onClick={() => setShowConfirmation(false)} type="button">Go back</button>
-              <button className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled={isBooking || selectedSeats.length !== Number(tickets)} type="submit">{isBooking ? 'Processing…' : 'Pay and confirm booking'}</button>
+              <button className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled={isBooking || (hasVisualSeatSelection && selectedSeats.length !== Number(tickets)) || Number(tickets) < 1 || Number(tickets) > maxTickets} type="submit">{isBooking ? 'Processing…' : 'Pay and confirm booking'}</button>
             </div>
           </form>
         </div>
