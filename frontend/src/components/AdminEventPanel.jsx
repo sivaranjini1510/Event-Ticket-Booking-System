@@ -631,7 +631,7 @@ export default function AdminEventPanel({ token, onMutation, onUnauthorized, onS
           </button>
         )}
       </form>}
-      {view === 'manage' && (
+      {view === 'manage' && selectedCategory?.value === 'MOVIES' && (
         <section aria-labelledby="movie-show-management" className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">Screenings</p>

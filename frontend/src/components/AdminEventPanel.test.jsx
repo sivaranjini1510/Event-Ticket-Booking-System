@@ -150,7 +150,9 @@ describe('AdminEventPanel', () => {
       .mockResolvedValueOnce(jsonResponse({ _id: 'movie-1', movieName: 'The Chennai Story' }, 201));
     render(<AdminEventPanel onMutation={vi.fn()} onUnauthorized={vi.fn()} token="admin-token" />);
 
-    await user.selectOptions(await screen.findByLabelText('Listing type'), 'MOVIES');
+    const listingType = await screen.findByLabelText('Listing type');
+    expect(screen.queryByRole('heading', { name: 'Show Management' })).toBeNull();
+    await user.selectOptions(listingType, 'MOVIES');
     expect(screen.getByLabelText('Movie ID')).toBeTruthy();
     expect(screen.getByLabelText('Movie Name')).toBeTruthy();
     expect(screen.getByLabelText('Movie story')).toBeTruthy();
