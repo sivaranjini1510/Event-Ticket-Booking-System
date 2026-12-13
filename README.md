@@ -8,6 +8,8 @@ Gatherly helps people find events and book tickets. Users can search and filter 
 - Event discovery by name, venue, city, date, price, availability, and category.
 - Seven event categories: Concerts & Music Festivals, Comedy & Stage Shows, Cultural Festivals, Sports, Experiences & Attractions, Movies, and Online & Hybrid. Admin event forms show category-specific fields.
 - Seat selection, ticket tiers, attendee details, and server-calculated totals.
+- Movie bookings use separate movie and show records. Admins add movie details first, then schedule theatre, screen, date, time, price, and seat capacity. Users choose a city, movie, showtime, and Regular, Premium, or Recliner seats.
+- Movie checkout calculates an INR 30 convenience fee per seat, 18% GST on the seat subtotal, and the `MOVIE10` coupon discount. The server recalculates the final amount before confirming a test payment.
 - Test payments only. The app does not charge real money.
 - Booking history, owner-only cancellation, unique booking IDs, QR tickets, printing, and ticket lookup by QR scan.
 - Admin event create, edit, delete, and add-seats forms.
@@ -45,9 +47,19 @@ See [TEST_REPORT.md](TEST_REPORT.md) for the latest results and known coverage l
 
 ## Data and booking rules
 
-MongoDB stores users, events, and bookings. Bookings keep the attendee contact details, chosen seats, ticket type, event-specific answers, payment method and status, price at purchase, unique booking ID, QR payload, and an event snapshot. The event record stores total seats, remaining seats, and reserved seat numbers. Passwords are hashed; clients receive signed tokens after login.
+MongoDB stores users, movies, events, and bookings. Bookings keep the attendee contact details, chosen seats, ticket type, event-specific answers, payment method and status, price at purchase, unique booking ID, QR payload, and an event snapshot. The event record stores total seats, remaining seats, and reserved seat numbers. Passwords are hashed; clients receive signed tokens after login.
 
 Users can only see or cancel their own bookings. A booking can be cancelled before its event starts. Cancellation restores its seats. Events with booking history cannot be deleted. Ticket prices are calculated by the server: General uses the base price, VIP costs 1.75 times the base price, and Premium costs 2.5 times the base price. The supported payment methods are simulated test methods and do not transfer money.
+
+For movie tickets, each movie is stored in the `movies` collection. Each theatre screening is stored as a bookable event and keeps its own screen, start time, ticket price, available seats, reserved seat numbers, and seat map. Movie show bookings save seat types, applied coupon, convenience fee, GST, discount, final total, payment method, and attendee details. A successful test checkout generates the same unique booking reference and QR ticket used by event bookings. The `MOVIE10` test coupon applies a 10% discount to the movie seat subtotal.
+
+Movie API routes:
+
+- `POST /api/movies` (`ADMIN`) creates a movie with its poster, story, genre, release date, language, format, certification, director, cast, trailer, and status.
+- `GET /api/movies` (`ADMIN`) lists the signed-in admin's movies.
+- `POST /api/movies/:movieId/shows` (`ADMIN`) creates a theatre show and its seat map.
+- `GET /api/movies/shows` (authenticated) lists available movie shows. An optional `city` query filters the list.
+- `GET /api/movies/shows/mine` (`ADMIN`) lists shows created by the signed-in admin.
 
 ## Screenshots
 

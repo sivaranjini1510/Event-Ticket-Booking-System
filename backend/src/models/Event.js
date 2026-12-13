@@ -47,6 +47,8 @@ const eventSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: {},
     },
+    movieId: { type: mongoose.Schema.Types.ObjectId, ref: 'Movie', default: null, index: true },
+    screen: { type: String, trim: true, maxlength: 80, default: '' },
     date: {
       type: Date,
       required: true,

@@ -10,6 +10,7 @@ const createFields = [
   'description',
   'imageUrl',
   'venue',
+  'screen',
   'category',
   'date',
   'startDateTime',
@@ -93,6 +94,7 @@ function normalizeFields(input, allowedFields, requiredFields = []) {
     description: { maxLength: 2000, transform: (value) => value },
     imageUrl: { maxLength: 2048, transform: (value) => value },
     venue: { maxLength: 120 },
+    screen: { maxLength: 80 },
     category: { maxLength: 40, transform: (value) => value.toLowerCase() },
   };
 
@@ -199,6 +201,9 @@ export async function createEvent(input = {}, createdBy) {
     'seatsAvailable',
   ];
   const eventData = normalizeFields(input, createFields, requiredFields);
+  if (eventData.category === 'MOVIES') {
+    throw new HttpError(400, 'Create a movie first, then schedule it in Show Management');
+  }
   if (createdBy) eventData.createdBy = createdBy;
   if (!eventData.startDateTime) {
     if (typeof input.date !== 'string') throw new HttpError(400, 'startDateTime is required');
@@ -245,7 +250,7 @@ function validateCategoryDetails(category, details) {
     MOVIES: [
       { name: 'language', type: 'string' },
       { name: 'format', type: 'string', allowed: ['2D', '3D', 'IMAX', '4DX'] },
-      { name: 'certification', type: 'string', allowed: ['U', 'UA', 'A', 'S'] },
+      { name: 'certification', type: 'string', allowed: ['U', 'U/A', 'A'] },
       { name: 'durationMinutes', type: 'number' },
     ],
     SPORTS: [{ name: 'sport', type: 'string' }, { name: 'teams', type: 'array', minItems: 2 }],
@@ -271,7 +276,11 @@ export async function listUpcomingEvents(query = {}) {
 }
 
 export async function listAdminUpcomingEvents(adminId, now = new Date()) {
-  return Event.find({ createdBy: adminId, startDateTime: { $gt: now }, category: { $in: categoryValues } }).sort({ startDateTime: 1 });
+  return Event.find({
+    createdBy: adminId,
+    startDateTime: { $gt: now },
+    category: { $in: categoryValues },
+  }).sort({ startDateTime: 1 });
 }
 
 export async function getEventById(id) {
@@ -446,6 +455,19 @@ export async function updateEvent(id, input = {}) {
       if (eventData.totalSeats < alreadyBooked) {
         throw new HttpError(400, 'Total seats cannot be lower than tickets already booked');
       }
+      if (updatedCategory === 'MOVIES') {
+        const reservedSeats = existing.reservedSeats ?? [];
+        if (reservedSeats.some((seat) => Number(seat.slice(1)) > eventData.totalSeats)) {
+          throw new HttpError(400, 'Total seats cannot remove a booked seat');
+        }
+        const currentSeatMap = updatedDetails.seatMap ?? [];
+        updatedDetails.seatMap = currentSeatMap.filter((seat) => Number(seat.seatNumber.slice(1)) <= eventData.totalSeats);
+        const knownSeats = new Set(updatedDetails.seatMap.map((seat) => seat.seatNumber));
+        for (let seatNumber = 1; seatNumber <= eventData.totalSeats; seatNumber += 1) {
+          const seatId = `S${seatNumber}`;
+          if (!knownSeats.has(seatId)) updatedDetails.seatMap.push({ seatNumber: seatId, seatType: 'REGULAR' });
+        }
+      }
       eventData.seatsAvailable = existing.seatsAvailable + eventData.totalSeats - existing.totalSeats;
     }
     if (updatedCategory === 'ONLINE_HYBRID' && updatedDetails.mode === 'online') eventData.venue = 'Online';
@@ -496,9 +518,27 @@ export async function addEventSeats(id, input = {}) {
     throw new HttpError(400, 'Seats must be a positive whole number');
   }
 
+  const existing = await Event.findById(id);
+  if (!existing) throw new HttpError(404, 'Event not found');
+  const seatUpdate = { $inc: { seatsAvailable: input.seats, totalSeats: input.seats } };
+  if (existing.category === 'MOVIES') {
+    const priorSeatMap = existing.categoryDetails?.seatMap ?? [];
+    const firstSeat = existing.totalSeats + 1;
+    const addedSeatMap = Array.from({ length: input.seats }, (_, index) => ({
+      seatNumber: `S${firstSeat + index}`,
+      seatType: 'REGULAR',
+    }));
+    seatUpdate.$push = { 'categoryDetails.seatMap': { $each: addedSeatMap } };
+    if (priorSeatMap.length === 0 && existing.totalSeats > 0) {
+      seatUpdate.$push['categoryDetails.seatMap'].$each.unshift(...Array.from({ length: existing.totalSeats }, (_, index) => ({
+        seatNumber: `S${index + 1}`,
+        seatType: 'REGULAR',
+      })));
+    }
+  }
   const event = await Event.findByIdAndUpdate(
     id,
-    { $inc: { seatsAvailable: input.seats, totalSeats: input.seats } },
+    seatUpdate,
     { returnDocument: 'after', runValidators: true },
   );
   if (!event) {

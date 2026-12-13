@@ -234,6 +234,7 @@ export default function App() {
       setBookingNotice('Booking confirmed.');
       setBookingConfirmation(result);
       setDataRevision((revision) => revision + 1);
+      if (checkout.movieBooking) setActiveSection('bookings');
     } catch (error) {
       if (error.status === 401) {
         handleExpiredSession();
@@ -488,6 +489,7 @@ export default function App() {
                 heading="Search Events"
                 sectionId="search"
                 attendee={session.user}
+                token={session.token}
                 />
               </div>
             </>

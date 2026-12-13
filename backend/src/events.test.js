@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import app from './app.js';
 import { connectDatabase } from './database.js';
 import Event from './models/Event.js';
+import Movie from './models/Movie.js';
 import User from './models/User.js';
 import { promoteRegisteredUser, seedAdminAccount } from './services/adminService.js';
 
@@ -72,6 +73,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await mongoose.connection.db.collection('events').deleteMany({});
+  await Movie.deleteMany({});
   await mongoose.connection.db.collection('bookings').deleteMany({});
   await mongoose.connection.db.collection('event_ticket_accounts').deleteMany({});
 });
@@ -144,9 +146,93 @@ describe('Event API authorization', () => {
 });
 
 describe('Event API', () => {
+  it('creates movie shows and books movie seats with fees, coupon, payment, and a ticket reference', async () => {
+    await Movie.collection.createIndex({ movieName: 'text', story: 'text' });
+    const createdMovie = await asUser('post', '/api/movies', adminToken).send({
+      movieId: 'mov-ch-01', movieName: 'The Chennai Story', genre: 'Drama', story: 'A story of family and music.',
+      posterUrl: 'https://example.com/poster.jpg', releaseDate: '2026-12-20', language: 'Tamil', format: 'IMAX',
+      certification: 'U/A', durationMinutes: 142, directorName: 'Mira Rao', cast: 'Actor One, Actor Two',
+      trailerUrl: 'https://example.com/trailer', status: 'Now Showing',
+    });
+    expect(createdMovie.status).toBe(201);
+    expect(createdMovie.body.cast).toEqual(['Actor One', 'Actor Two']);
+    const remainingTextIndexes = (await Movie.collection.indexes())
+      .filter((index) => index.weights?.movieName && index.weights?.story);
+    expect(remainingTextIndexes).toHaveLength(0);
+
+    const createdShow = await asUser('post', `/api/movies/${createdMovie.body._id}/shows`, adminToken).send({
+      theatreName: 'Gatherly Cinema', screen: 'Screen 2', city: 'Chennai',
+      showDateTime: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+      ticketPrice: 100, totalSeats: 10, availableSeats: 10,
+    });
+    expect(createdShow.status).toBe(201);
+    expect(createdShow.body).toMatchObject({ venue: 'Gatherly Cinema', screen: 'Screen 2', totalSeats: 10, seatsAvailable: 10 });
+    expect(createdShow.body.categoryDetails.seatMap).toHaveLength(10);
+
+    const editedShow = await asUser('put', `/api/events/${createdShow.body._id}`, adminToken).send({
+      venue: 'Gatherly Cinema Plus', screen: 'Screen 3', totalSeats: 12,
+    });
+    expect(editedShow.status, editedShow.body.message).toBe(200);
+    expect(editedShow.body).toMatchObject({ venue: 'Gatherly Cinema Plus', screen: 'Screen 3', totalSeats: 12, seatsAvailable: 12 });
+    expect(editedShow.body.categoryDetails.seatMap).toHaveLength(12);
+
+    const addedSeats = await asUser('post', `/api/events/${createdShow.body._id}/add-seats`, adminToken).send({ seats: 2 });
+    expect(addedSeats.status).toBe(200);
+    expect(addedSeats.body).toMatchObject({ totalSeats: 14, seatsAvailable: 14 });
+    expect(addedSeats.body.categoryDetails.seatMap).toHaveLength(14);
+
+    const showListings = await asUser('get', '/api/movies/shows?city=Chennai', userToken);
+    expect(showListings.status).toBe(200);
+    expect(showListings.body[0].movieId.movieName).toBe('The Chennai Story');
+
+    const booked = await asUser('post', `/api/events/${createdShow.body._id}/book`, userToken).send({
+      fullName: 'Taylor Guest', email: 'taylor@gmail.com', phoneNumber: '+919876543210', tickets: 3,
+      selectedSeats: ['S1', 'S7', 'S9'], ticketType: 'GENERAL', couponCode: 'MOVIE10', paymentMethod: 'demo_debit_card',
+    });
+    expect(booked.status, booked.body.message).toBe(201);
+    expect(booked.body).toMatchObject({
+      tickets: 3,
+      selectedSeats: ['S1', 'S7', 'S9'],
+      selectedSeatTypes: ['REGULAR', 'PREMIUM', 'RECLINER'],
+      couponCode: 'MOVIE10',
+      paymentMethod: 'demo_debit_card',
+      priceBreakdown: { subtotal: 410, convenienceFee: 90, gst: 73.8, discount: 41 },
+      totalPrice: 532.8,
+      status: 'confirmed',
+    });
+    expect(booked.body.eventSnapshot).toMatchObject({ name: 'The Chennai Story', venue: 'Gatherly Cinema Plus', screen: 'Screen 3' });
+    expect(booked.body.bookingReference).toMatch(/^BK-/);
+    expect(booked.body.qrPayload).toBe(`EVENT-TICKET:${booked.body.bookingReference}`);
+  });
+
+  it('rejects invalid movie categories and invalid movie coupons', async () => {
+    const badMovie = await asUser('post', '/api/movies', adminToken).send({ movieId: 'X', genre: 'Nightlife' });
+    const legacyEventMovie = await asUser('post', '/api/events', adminToken).send(eventPayload({
+      category: 'MOVIES', categoryDetails: { language: 'Tamil', format: '2D' },
+    }));
+    expect(badMovie.status).toBe(400);
+    expect(legacyEventMovie.status).toBe(400);
+    expect(legacyEventMovie.body.message).toMatch(/schedule it in show management/i);
+
+    const event = await asUser('post', '/api/events', adminToken).send(eventPayload());
+    const booking = await asUser('post', `/api/events/${event.body._id}/book`, userToken).send({
+      ...checkoutPayload(), couponCode: 'MOVIE10',
+    });
+    expect(booking.status).toBe(400);
+    expect(booking.body.message).toMatch(/coupon/i);
+  });
+
   it('lists only upcoming events created by the signed-in admin', async () => {
     await asUser('post', '/api/events', adminToken).send(eventPayload({ eventCode: 'OWN-001' }));
     await asUser('post', '/api/events', otherAdminToken).send(eventPayload({ eventCode: 'OTHER-001' }));
+    await Event.create({
+      ...eventPayload({
+        eventCode: 'MOVIE-SHOW-001', category: 'MOVIES', name: 'Movie Screening',
+        date: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
+      }),
+      createdBy: adminId,
+      totalSeats: 40,
+    });
     await Event.create({
       ...eventPayload({ eventCode: 'OWN-PAST-001', date: new Date(Date.now() - 60_000).toISOString() }),
       startDateTime: new Date(Date.now() - 60_000),
@@ -158,8 +244,8 @@ describe('Event API', () => {
     const userResponse = await asUser('get', '/api/events/mine', userToken);
 
     expect(response.status).toBe(200);
-    expect(response.body.map((event) => event.eventCode)).toEqual(['OWN-001']);
-    expect(response.body[0].createdBy).toBe(adminId);
+    expect(response.body.map((event) => event.eventCode)).toEqual(['MOVIE-SHOW-001', 'OWN-001']);
+    expect(response.body.every((event) => event.createdBy === adminId)).toBe(true);
     expect(userResponse.status).toBe(403);
   });
 
@@ -186,18 +272,18 @@ describe('Event API', () => {
   it('creates an event for an admin with normalized event code and category', async () => {
     const response = await asUser('post', '/api/events', adminToken)
       .send(eventPayload({
-        eventCode: ' mov-2026-001 ',
-        name: 'Movie Premiere',
-        category: ' Movies ',
-        categoryDetails: { language: 'Tamil', format: 'IMAX', certification: 'UA', durationMinutes: 150 },
+        eventCode: ' con-2026-001 ',
+        name: 'Concert Premiere',
+        category: ' Concert ',
+        categoryDetails: { artists: ['Featured Artist'] },
       }));
 
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({
-      eventCode: 'MOV-2026-001',
-      name: 'Movie Premiere',
+      eventCode: 'CON-2026-001',
+      name: 'Concert Premiere',
       venue: 'North Hall',
-      category: 'MOVIES',
+      category: 'CONCERT_MUSIC_FESTIVAL',
       ticketPrice: 75,
       seatsAvailable: 40,
     });

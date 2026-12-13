@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import MovieBooking from './MovieBooking.jsx';
 
 const initialCriteria = {
   q: '',
@@ -48,7 +49,7 @@ function formatCategory(value = 'Event') {
   return value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
+function EventCard({ event, bookingEventId, onBook, onMovieBook, canBook, attendee }) {
   const [tickets, setTickets] = useState('1');
   const [brokenImageUrls, setBrokenImageUrls] = useState([]);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
@@ -68,6 +69,7 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
   const totalPrice = Math.round(unitPrice * Number(tickets || 0) * 100) / 100;
   const isExperience = event.category === 'EXPERIENCE_ATTRACTION';
   const isOnline = event.category === 'ONLINE_HYBRID';
+  const canBookThisEvent = canBook && event.category !== 'MOVIES';
   const reservedSeats = event.reservedSeats ?? [];
   const occupiedSeats = new Set(reservedSeats);
   let legacyOccupied = Math.max(0, event.totalSeats - event.seatsAvailable - reservedSeats.length);
@@ -83,7 +85,7 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
 
   function submitBooking(formEvent) {
     formEvent.preventDefault();
-    if (canBook) {
+    if (canBookThisEvent) {
       setSelectedSeats([]);
       setShowConfirmation(true);
     }
@@ -149,7 +151,7 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
               : `${event.seatsAvailable} ${event.seatsAvailable === 1 ? 'seat' : 'seats'} left`}
           </p>
         </div>
-        {canBook ? (
+        {canBookThisEvent ? (
           <form className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-3" onSubmit={submitBooking}>
           <div className="min-w-0 text-sm font-semibold text-slate-700">
             Tickets
@@ -192,6 +194,15 @@ function EventCard({ event, bookingEventId, onBook, canBook, attendee }) {
             {isBooking ? 'Booking…' : hasStarted ? 'Event started' : event.seatsAvailable === 0 ? 'Sold out' : 'Book tickets'}
           </button>
           </form>
+        ) : canBook && event.category === 'MOVIES' ? (
+          <button
+            className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+            disabled={event.seatsAvailable < 1 || hasStarted || isBooking}
+            onClick={() => onMovieBook(event._id)}
+            type="button"
+          >
+            {hasStarted ? 'Show started' : event.seatsAvailable < 1 ? 'Sold out' : 'Book tickets'}
+          </button>
         ) : (
           <p className="mt-5 border-t border-slate-100 pt-4 text-sm font-medium text-slate-500">
             Event listing
@@ -309,8 +320,10 @@ export default function EventDiscovery({
   sectionId,
   showFilters = true,
   attendee,
+  token,
 }) {
   const [criteria, setCriteria] = useState(initialCriteria);
+  const [movieShowToBook, setMovieShowToBook] = useState('');
 
   function updateCriteria(event) {
     const { name, value } = event.target;
@@ -340,6 +353,17 @@ export default function EventDiscovery({
         </div>
         <p className="text-sm text-slate-500">Find something worth looking forward to.</p>
       </div>
+
+      {canBook && token && <MovieBooking
+        attendee={attendee}
+        bookingEventId={bookingEventId}
+        error={bookingError}
+        initialShowId={movieShowToBook}
+        onInitialShowHandled={() => setMovieShowToBook('')}
+        notice={bookingNotice}
+        onBook={onBook}
+        token={token}
+      />}
 
       {showFilters && <form className="mt-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" onSubmit={submitSearch}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -494,6 +518,7 @@ export default function EventDiscovery({
               event={event}
               key={event._id}
               onBook={onBook}
+              onMovieBook={setMovieShowToBook}
               canBook={canBook}
               attendee={attendee}
             />

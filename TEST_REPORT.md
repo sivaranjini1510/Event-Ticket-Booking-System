@@ -1,16 +1,23 @@
 # Test report
 
-**Verification date:** 2026-12-12
+**Verification date:** 2026-12-13
 **Environment:** Windows, Node.js v24.14.1
 
 ## Results
 
 | Check | Result |
 | --- | --- |
-| Backend test suite | Passed: 6 files, 60 tests |
-| Frontend test suite | Passed: 2 files, 13 tests |
-| Frontend production build | Passed; Vite reports a large JavaScript chunk warning |
+| Backend test suite | Passed: 6 files, 62 tests |
+| Frontend test suite | Passed: 3 files, 16 tests |
+| Frontend production build | A prior build passed with Vite's large JavaScript chunk warning. The final rerun was blocked by the Windows sandbox (`spawn EPERM`). |
 | `git diff --check` | Passed |
+
+Latest full sequential `npm test` run:
+
+```text
+Backend:  6 test files passed, 62 tests passed
+Frontend: 3 test files passed, 16 tests passed
+```
 
 Commands run:
 
@@ -21,13 +28,13 @@ npm run build --workspace frontend
 git diff --check
 ```
 
-Backend integration tests use a temporary MongoDB replica set and Supertest. They cover authentication and role checks, event management and search, active category validation including Movies, checkout validation, category-specific details, seat selection and availability, price calculation, owner-only cancellation, and concurrent booking attempts. Frontend tests cover authentication, search, checkout, digital tickets, booking history, cancellation, and the admin event form.
+Backend integration tests use a temporary MongoDB replica set and Supertest. They cover authentication and role checks, event management and search, movie and show creation and editing, movie checkout pricing, coupon validation, seat selection and availability, owner-only cancellation, and concurrent booking attempts. Frontend tests cover authentication, search, checkout, digital tickets, booking history, cancellation, movie form submission, show selection, movie seat selection, movie show actions, and the admin event form.
 
 ## Coverage limits
 
 No coverage provider or coverage threshold is configured, so these test counts are not a coverage percentage. The requested 90% service/controller coverage target has not been measured. The backend test framework is Vitest rather than Jest.
 
-The production build succeeds. Vite warns that the generated JavaScript bundle is larger than 500 kB after minification; code splitting can reduce this size.
+The last successful production build reported a generated JavaScript bundle larger than 500 kB after minification. The final build attempt could not run because the restricted Windows environment returned `spawn EPERM` while Vite resolved files. The final UI changes are covered by the passing frontend test suite, but were not verified by a completed production build.
 
 ## Screenshots
 

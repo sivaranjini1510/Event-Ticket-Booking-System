@@ -188,14 +188,24 @@ export default function MyBookings({ bookings, isLoading, error, isCancelling, o
                     <dt className="text-slate-500">Booking reference</dt>
                     <dd className="mt-1 font-semibold text-slate-800">{booking.bookingReference ?? '—'}</dd>
                   </div>
+                  {event.category === 'MOVIES' && <>
+                    <div><dt className="text-slate-500">Theatre</dt><dd className="mt-1 font-semibold text-slate-800">{event.venue}{event.city ? `, ${event.city}` : ''}</dd></div>
+                    {event.screen && <div><dt className="text-slate-500">Screen</dt><dd className="mt-1 font-semibold text-slate-800">{event.screen}</dd></div>}
+                  </>}
                 </dl>
 
                 <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 text-sm">
+                  {event.category === 'MOVIES' && Object.entries(event.categoryDetails ?? {})
+                    .filter(([key]) => ['genre', 'language', 'format', 'certification', 'durationMinutes', 'directorName', 'cast'].includes(key))
+                    .map(([key, value]) => <div key={key}><dt className="capitalize text-slate-500">{key.replace(/([A-Z])/g, ' $1')}</dt><dd className="mt-1 font-semibold">{Array.isArray(value) ? value.join(', ') : key === 'durationMinutes' ? `${value} min` : value}</dd></div>)}
                   {booking.attendee?.fullName && <div><dt className="text-slate-500">Attendee</dt><dd className="mt-1 font-semibold">{booking.attendee.fullName}</dd></div>}
                   {booking.attendee?.email && <div><dt className="text-slate-500">Email</dt><dd className="mt-1 font-semibold">{booking.attendee.email}</dd></div>}
                   {booking.attendee?.phoneNumber && <div><dt className="text-slate-500">Phone</dt><dd className="mt-1 font-semibold">{booking.attendee.phoneNumber}</dd></div>}
                   {booking.ticketType && <div><dt className="text-slate-500">Ticket type</dt><dd className="mt-1 font-semibold">{booking.ticketType}</dd></div>}
                   {booking.selectedSeats?.length > 0 && <div><dt className="text-slate-500">Seats</dt><dd className="mt-1 font-semibold">{booking.selectedSeats.map((seat) => seat.slice(1)).join(', ')}</dd></div>}
+                  {booking.selectedSeatTypes?.length > 0 && <div><dt className="text-slate-500">Seat types</dt><dd className="mt-1 font-semibold">{booking.selectedSeatTypes.join(', ')}</dd></div>}
+                  {booking.couponCode && <div><dt className="text-slate-500">Coupon</dt><dd className="mt-1 font-semibold">{booking.couponCode}</dd></div>}
+                  {booking.priceBreakdown && <div className="col-span-2"><dt className="text-slate-500">Price breakdown</dt><dd className="mt-1 font-semibold">Seats {Number(booking.priceBreakdown.subtotal).toFixed(2)} · Fee {Number(booking.priceBreakdown.convenienceFee).toFixed(2)} · GST {Number(booking.priceBreakdown.gst).toFixed(2)} · Discount −{Number(booking.priceBreakdown.discount).toFixed(2)}</dd></div>}
                   {booking.paymentMethod && <div><dt className="text-slate-500">Payment method</dt><dd className="mt-1 font-semibold">{booking.paymentMethod.replace('demo_', '').toUpperCase()} (test)</dd></div>}
                   {Object.entries(booking.additionalDetails ?? {}).map(([key, value]) => (
                     <div key={key}><dt className="capitalize text-slate-500">{key.replace(/([A-Z])/g, ' $1')}</dt><dd className="mt-1 font-semibold">{value}</dd></div>
@@ -266,6 +276,9 @@ export default function MyBookings({ bookings, isLoading, error, isCancelling, o
                 <div><dt className="text-slate-500">Booking ID</dt><dd className="mt-1 font-bold text-slate-900">{scannedBooking.bookingReference}</dd></div>
                 <div><dt className="text-slate-500">Tickets</dt><dd className="mt-1 font-semibold">{scannedBooking.tickets} · {scannedBooking.ticketType}</dd></div>
                 {scannedBooking.selectedSeats?.length > 0 && <div><dt className="text-slate-500">Seats</dt><dd className="mt-1 font-semibold">{scannedBooking.selectedSeats.map((seat) => seat.slice(1)).join(', ')}</dd></div>}
+                {scannedBooking.selectedSeatTypes?.length > 0 && <div><dt className="text-slate-500">Seat types</dt><dd className="mt-1 font-semibold">{scannedBooking.selectedSeatTypes.join(', ')}</dd></div>}
+                {scannedEvent.category === 'MOVIES' && scannedEvent.screen && <div><dt className="text-slate-500">Screen</dt><dd className="mt-1 font-semibold">{scannedEvent.screen}</dd></div>}
+                <div><dt className="text-slate-500">Total amount</dt><dd className="mt-1 font-semibold">₹{Number(scannedBooking.totalPrice).toFixed(2)}</dd></div>
                 <div><dt className="text-slate-500">Attendee</dt><dd className="mt-1 font-semibold">{scannedBooking.attendee?.fullName ?? '—'}</dd></div>
                 <div><dt className="text-slate-500">Event date</dt><dd className="mt-1 font-semibold">{formatBookingDate(scannedEvent.date)}</dd></div>
               </dl>

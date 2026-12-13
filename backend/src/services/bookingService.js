@@ -28,7 +28,7 @@ function validateSelectedSeats(selectedSeats, tickets, event) {
 }
 
 const ticketMultipliers = { GENERAL: 1, VIP: 1.75, PREMIUM: 2.5 };
-const paymentMethods = ['demo_card', 'demo_upi', 'demo_netbanking'];
+const paymentMethods = ['demo_card', 'demo_upi', 'demo_netbanking', 'demo_debit_card', 'demo_credit_card'];
 const extraDetailFields = [
   'participantDetails', 'sessionSelection', 'visitDate', 'timeSlot',
   'organizationName', 'designation', 'participationMode',
@@ -60,7 +60,7 @@ function normalizeCheckout(input, event, tickets) {
     additionalDetails[key] = value.trim();
   }
 
-  if (tickets > 1 && !additionalDetails.participantDetails) {
+  if (event.category !== 'MOVIES' && tickets > 1 && !additionalDetails.participantDetails) {
     throw new HttpError(400, 'Participant details are required when booking multiple tickets');
   }
   if (event.category === 'EXPERIENCE_ATTRACTION') {
@@ -117,6 +117,25 @@ export async function bookEvent(userId, eventId, input = {}) {
         throw new HttpError(409, 'Not enough seats available');
       }
       validateSelectedSeats(input.selectedSeats, tickets, eventForLimit);
+      const isMovie = eventForLimit.category === 'MOVIES';
+      const couponCode = typeof input.couponCode === 'string' ? input.couponCode.trim().toUpperCase() : '';
+      if (couponCode && (!isMovie || couponCode !== 'MOVIE10')) {
+        throw new HttpError(400, 'Coupon code is invalid');
+      }
+      const seatPricing = { REGULAR: 1, PREMIUM: 1.3, RECLINER: 1.8 };
+      const seatMap = eventForLimit.categoryDetails?.seatMap ?? [];
+      const selectedSeatTypes = input.selectedSeats.map((seat) => {
+        const matchedSeat = seatMap.find((item) => item.seatNumber === seat);
+        return isMovie ? (matchedSeat?.seatType ?? 'REGULAR') : 'GENERAL';
+      });
+      const subtotalBeforeDiscount = isMovie
+        ? input.selectedSeats.reduce((total, _seat, index) => total + eventForLimit.ticketPrice * seatPricing[selectedSeatTypes[index]], 0)
+        : eventForLimit.ticketPrice * tickets * ticketMultipliers[input.ticketType ?? 'GENERAL'];
+      const subtotal = Math.round(subtotalBeforeDiscount * 100) / 100;
+      const convenienceFee = isMovie ? tickets * 30 : 0;
+      const gst = isMovie ? Math.round(subtotal * 0.18 * 100) / 100 : 0;
+      const discount = isMovie && couponCode === 'MOVIE10' ? Math.round(subtotal * 0.1 * 100) / 100 : 0;
+      const totalPrice = Math.round((subtotal + convenienceFee + gst - discount) * 100) / 100;
       const event = await Event.findOneAndUpdate(
         {
           _id: eventId,
@@ -143,7 +162,6 @@ export async function bookEvent(userId, eventId, input = {}) {
       }
 
       const unitPrice = Math.round((event.ticketPrice * ticketMultipliers[checkout.ticketType] + Number.EPSILON) * 100) / 100;
-      const totalPrice = Math.round((unitPrice * tickets + Number.EPSILON) * 100) / 100;
       if (!Number.isFinite(totalPrice)) {
         throw new HttpError(400, 'Booking total is outside the supported price range');
       }
@@ -155,6 +173,9 @@ export async function bookEvent(userId, eventId, input = {}) {
           event: event._id,
           tickets,
           selectedSeats: input.selectedSeats,
+          selectedSeatTypes,
+          couponCode,
+          priceBreakdown: { subtotal, convenienceFee, gst, discount },
           attendee: checkout.attendee,
           ticketType: checkout.ticketType,
           preferredSeating: checkout.preferredSeating,
@@ -172,9 +193,12 @@ export async function bookEvent(userId, eventId, input = {}) {
             eventCode: event.eventCode,
             name: event.name,
             venue: event.venue,
+            city: event.city,
+            screen: event.screen,
             category: event.category,
             date: event.date,
             ticketPrice: event.ticketPrice,
+            categoryDetails: event.categoryDetails,
             ...(event.category === 'ONLINE_HYBRID' && event.categoryDetails?.meetingLink
               ? { meetingLink: event.categoryDetails.meetingLink }
               : {}),
@@ -194,7 +218,7 @@ export async function bookEvent(userId, eventId, input = {}) {
 export async function listUserBookings(userId) {
   validateId(userId, 'User ID');
   const bookings = await Booking.find({ user: userId })
-    .populate('event', 'eventCode name venue city category categoryDetails date startDateTime endDateTime ticketPrice')
+    .populate('event', 'eventCode name venue city category categoryDetails date startDateTime endDateTime ticketPrice screen')
     .sort({ bookedAt: -1 });
   return bookings.map((booking) => ({
     ...booking.toObject(),
