@@ -192,9 +192,11 @@ describe('App authentication and event discovery', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     await user.click(screen.getAllByRole('button', { name: 'Search Events' })[0]);
 
-    await user.clear(await screen.findByLabelText('Tickets for Community Jazz Night'));
-    await user.type(screen.getByLabelText('Tickets for Community Jazz Night'), '2');
+    await screen.findByRole('button', { name: 'Book tickets' });
+    expect(screen.queryByLabelText('Tickets for Community Jazz Night')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Book tickets' }));
+    await user.clear(screen.getByLabelText('Number of tickets'));
+    await user.type(screen.getByLabelText('Number of tickets'), '2');
     await user.type(screen.getByLabelText('Phone number'), '+919876543210');
     await user.type(screen.getByLabelText('Participant names (one per ticket)'), 'Taylor Guest, Sam Guest');
     await user.click(screen.getByRole('button', { name: 'Seat 1, available' }));

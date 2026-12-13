@@ -96,10 +96,10 @@ export default function MovieBooking({ token, attendee, onBook, bookingEventId, 
       setCouponCode(''); setCouponMessage('That coupon code is not valid.');
     }
   }
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     if (!show || selectedSeats.length === 0) return;
-    onBook(show._id, {
+    const bookingSucceeded = await onBook(show._id, {
       ...customer,
       tickets: selectedSeats.length,
       selectedSeats,
@@ -107,8 +107,12 @@ export default function MovieBooking({ token, attendee, onBook, bookingEventId, 
       movieBooking: true,
       paymentMethod,
       couponCode,
-      additionalDetails: { selectedSeatTypes: seatsForBooking.map((seat) => seat.seatType) },
     });
+    if (bookingSucceeded) {
+      setIsOpen(false);
+      setSelectedSeats([]);
+      setShowId('');
+    }
   }
   function updateCustomer(event) {
     setCustomer((current) => ({ ...current, [event.target.name]: event.target.value }));

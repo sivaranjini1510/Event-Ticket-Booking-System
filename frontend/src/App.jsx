@@ -235,12 +235,14 @@ export default function App() {
       setBookingConfirmation(result);
       setDataRevision((revision) => revision + 1);
       if (checkout.movieBooking) setActiveSection('bookings');
+      return true;
     } catch (error) {
       if (error.status === 401) {
         handleExpiredSession();
         return;
       }
       setBookingActionError(error.message);
+      return false;
     } finally {
       setBookingEventId(null);
     }

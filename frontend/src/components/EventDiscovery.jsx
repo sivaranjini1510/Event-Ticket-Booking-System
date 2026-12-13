@@ -83,14 +83,6 @@ function EventCard({ event, bookingEventId, onBook, onMovieBook, canBook, attend
   const imageCandidates = [event.imageUrl, categoryImages[event.category]].filter(Boolean);
   const imageUrl = imageCandidates.find((candidate) => !brokenImageUrls.includes(candidate));
 
-  function submitBooking(formEvent) {
-    formEvent.preventDefault();
-    if (canBookThisEvent) {
-      setSelectedSeats([]);
-      setShowConfirmation(true);
-    }
-  }
-
   function updateCheckout(inputEvent) {
     const { name, value } = inputEvent.target;
     setCheckout((current) => ({ ...current, [name]: value }));
@@ -152,48 +144,14 @@ function EventCard({ event, bookingEventId, onBook, onMovieBook, canBook, attend
           </p>
         </div>
         {canBookThisEvent ? (
-          <form className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-3" onSubmit={submitBooking}>
-          <div className="min-w-0 text-sm font-semibold text-slate-700">
-            Tickets
-            <span className="mt-1.5 flex h-11 w-fit items-center rounded-xl border border-slate-200 bg-white p-1 shadow-sm transition focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-100">
-              <button
-                aria-label={`Remove one ticket for ${event.name}`}
-                className="grid h-9 w-9 place-items-center rounded-lg text-lg font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:text-slate-300"
-                disabled={Number(tickets) <= 1}
-                onClick={() => setTickets((count) => String(Math.max(1, Number(count) - 1)))}
-                type="button"
-              >−</button>
-              <input
-                aria-label={`Tickets for ${event.name}`}
-                className="w-10 border-0 bg-transparent p-0 text-center font-semibold text-slate-900 outline-none focus:ring-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                id={`tickets-${event._id}`}
-                max={maxTickets}
-                min="1"
-                onChange={(inputEvent) => setTickets(inputEvent.target.value)}
-                required
-                type="number"
-                value={tickets}
-              />
-              <button
-                aria-label={`Add one ticket for ${event.name}`}
-                className="grid h-9 w-9 place-items-center rounded-lg text-lg font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:text-slate-300"
-                disabled={Number(tickets) >= maxTickets}
-                onClick={() => setTickets((count) => String(Math.min(maxTickets, Number(count) + 1)))}
-                type="button"
-              >+</button>
-            </span>
-          </div>
-          <p className="col-span-2 mt-1 border-t border-slate-100 pt-3 text-right text-sm font-semibold tabular-nums text-slate-700" aria-live="polite">
-            Total: ₹{totalPrice.toFixed(2)}
-          </p>
           <button
-            className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white shadow-sm shadow-indigo-200 transition-colors transition-shadow hover:bg-indigo-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
-            disabled={event.seatsAvailable < 1 || hasStarted || isBooking || Number(tickets) > maxTickets}
-            type="submit"
+            className="mt-5 inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white shadow-sm shadow-indigo-200 transition-colors transition-shadow hover:bg-indigo-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+            disabled={event.seatsAvailable < 1 || hasStarted || isBooking}
+            onClick={() => { setTickets('1'); setSelectedSeats([]); setShowConfirmation(true); }}
+            type="button"
           >
             {isBooking ? 'Booking…' : hasStarted ? 'Event started' : event.seatsAvailable === 0 ? 'Sold out' : 'Book tickets'}
           </button>
-          </form>
         ) : canBook && event.category === 'MOVIES' ? (
           <button
             className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
@@ -214,6 +172,18 @@ function EventCard({ event, bookingEventId, onBook, onMovieBook, canBook, attend
           <form className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl" onSubmit={completeBooking}>
             <h3 className="text-xl font-bold" id={`confirm-booking-${event._id}`}>Complete your booking</h3>
             <p className="mt-1 text-sm text-slate-600">{event.name} · {tickets} {Number(tickets) === 1 ? 'ticket' : 'tickets'}</p>
+            <label className="mt-4 block max-w-xs text-sm font-semibold text-slate-700" htmlFor={`tickets-${event._id}`}>Number of tickets
+              <input
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+                id={`tickets-${event._id}`}
+                max={maxTickets}
+                min="1"
+                onChange={(inputEvent) => { setTickets(inputEvent.target.value); setSelectedSeats([]); }}
+                required
+                type="number"
+                value={tickets}
+              />
+            </label>
             <section aria-label="Choose seats" className="mt-5 rounded-xl border border-slate-200 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>

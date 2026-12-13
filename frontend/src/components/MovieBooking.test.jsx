@@ -32,7 +32,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe('MovieBooking', () => {
   it('selects a city, movie, show, seats, coupon and test payment then sends checkout details', async () => {
     const user = userEvent.setup();
-    const onBook = vi.fn();
+    const onBook = vi.fn().mockResolvedValue(true);
     render(<MovieBooking token="user-token" attendee={{ name: 'Taylor Guest', email: 'taylor@gmail.com' }} onBook={onBook} />);
 
     await user.click(screen.getByRole('button', { name: 'Browse movie shows' }));
@@ -55,6 +55,6 @@ describe('MovieBooking', () => {
       fullName: 'Taylor Guest', email: 'taylor@gmail.com', phoneNumber: '+919876543210',
       tickets: 2, selectedSeats: ['S1', 'S7'], paymentMethod: 'demo_debit_card', couponCode: 'MOVIE10',
     })));
-    expect(screen.getByRole('button', { name: 'S2 regular booked' }).disabled).toBe(true);
+    expect(await screen.findByRole('button', { name: 'Browse movie shows' })).toBeTruthy();
   });
 });
