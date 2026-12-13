@@ -3,6 +3,8 @@
 **Verification date:** 2026-12-13
 **Environment:** Windows, Node.js v24.14.1
 
+These results are from the last completed full test run. They predate the latest category-based seating and checkout UI changes, which have not been verified by a new test run yet.
+
 ## Results
 
 | Check | Result |
@@ -34,7 +36,7 @@ Backend integration tests use a temporary MongoDB replica set and Supertest. The
 
 No coverage provider or coverage threshold is configured, so these test counts are not a coverage percentage. The requested 90% service/controller coverage target has not been measured. The backend test framework is Vitest rather than Jest.
 
-The last successful production build reported a generated JavaScript bundle larger than 500 kB after minification. The final build attempt could not run because the restricted Windows environment returned `spawn EPERM` while Vite resolved files. The final UI changes are covered by the passing frontend test suite, but were not verified by a completed production build.
+The last successful production build reported a generated JavaScript bundle larger than 500 kB after minification. The final build attempt could not run because the restricted Windows environment returned `spawn EPERM` while Vite resolved files. The latest category-based seating and checkout UI changes are not covered by this previous test run or a completed production build.
 
 ## Screenshots
 
